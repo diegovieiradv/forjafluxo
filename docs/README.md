@@ -6,7 +6,7 @@
 
 | Documento | Status |
 |---|---|
-| [`../README.md`](../README.md) | ✅ Ativo — visão geral, arquitetura planejada, como executar, infra local (Docker), banco de dados (PostgreSQL + Flyway), modelo de domínio JPA (Prompt 4) e autenticação Bearer JWT + BCrypt (Prompt 5) |
+| [`../README.md`](../README.md) | ✅ Ativo — visão geral, arquitetura planejada, como executar, infra local (Docker), banco de dados (PostgreSQL + Flyway), modelo de domínio JPA (Prompt 4), autenticação Bearer JWT + BCrypt (Prompt 5) e autorização/ownership com política 401/403/404 (Prompt 6) |
 | Este índice | ✅ Ativo |
 
 ## Planejado (ainda sem documento)

@@ -2,7 +2,7 @@
 
 **FlowForge** é uma plataforma de automação visual de workflows — concebida para permitir que usuários desenhem, configurem e executem fluxos de trabalho de forma visual (arrastar-e-soltar), conectando passos de automação em um canvas.
 
-> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check + autenticação: register/login/me), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt** — 42 testes aprovados. Ainda **não existem** autorização de recursos (RBAC), CRUD de workflows, editor visual, mensageria funcional nem telas de login no frontend — não há services/controllers de domínio nem funcionalidade de domínio exposta.
+> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5) + autorização/ownership (Prompt 6).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check + autenticação: register/login/me), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt**. A autorização de ownership (Prompt 6) introduz `CurrentUser` (leitura centralizada do usuário autenticado), queries ownership-aware (`findByIdAndUser_Id`/`existsByIdAndUser_Id`) e a política **401/403/404 anti-enumeração** — ver seção “Autorização”. **54 testes aprovados**. Ainda **não existem** RBAC (roles), CRUD de workflows, editor visual, mensageria funcional nem telas de login no frontend — não há services/controllers de domínio nem funcionalidade de domínio exposta.
 
 ---
 
@@ -230,7 +230,30 @@ Convenções: PKs UUID, timestamps `TIMESTAMPTZ`, JSONB em configs/execuções. 
 - **Sem logout server-side** (stateless, sem blacklist — cliente descarta o token).
 - **Sem refresh token**, **sem rate-limit**.
 - Autenticação **sim**; **autorização de recursos (RBAC)** fica para o **Prompt 6**.
-- Validação: **42 testes aprovados** (Tester 42/42; Reviewer aprovado sem blockers).
+- Validação: **42 testes aprovados** (Tester 42/42; Reviewer aprovado sem blockers) — na época do Prompt 5; hoje são **54** (inclui os testes de autorização do Prompt 6).
+
+---
+
+## Autorização — ownership (Prompt 6)
+
+Camada de autorização por **dono do recurso**, sem RBAC/roles nesta etapa.
+
+### Política 401 / 403 / 404
+
+| Status | Quando |
+|---|---|
+| `401` | Sem token, token inválido/expirado (entry point do SecurityConfig) ou principal JWT ausente/inválido na leitura (`InvalidTokenException` via `CurrentUser`) |
+| `403` | Autenticado **sem permissão** quando a proibição **não** depende da existência do recurso (`AccessDeniedHandler`, JSON) |
+| `404` | Recurso privado por ID **inexistente OU pertencente a outro usuário** → mesmo `404` com mensagem genérica `"Resource not found"` (`ResourceNotFoundException`, anti-enumeração — nunca revelar existência de ID alheio) |
+
+### Mecanismos
+
+- **`CurrentUser`** (`com.flowforge.auth.security`): único componente que lê o usuário autenticado — `SecurityContextHolder` → principal `Jwt` → `UUID` da claim `sub`. **Não** revalida a assinatura do token (o resource server já validou antes do controller). `GET /api/auth/me` usa este componente (parsing manual removido do controller).
+- **Queries ownership-aware** em `WorkflowRepository` e `CredentialRepository`: `findByIdAndUser_Id(id, userId)` e `existsByIdAndUser_Id(id, userId)` — um UUID de id conhecido **não** é autorização (anti-IDOR). Os endpoints usam a query; vazio/false → `ResourceNotFoundException` (404).
+- **Sem `@PreAuthorize`/method security** nesta etapa: o ownership vive na query (mais testável). Sem RBAC, sem roles, sem migration nova, sem endpoints de CRUD de workflow (Prompt 7) e sem API de credenciais.
+- **Descendentes** (`workflow_versions`, `nodes`, `connections`, `executions`, ...): **não** carregam `user_id`; no futuro herdam autorização via join ao workflow raiz (`findByIdAndUser_Id`) — não duplicar coluna de usuário.
+
+Validação: **54 testes aprovados** (42 anteriores + 12 novos de autorização/ownership).
 
 ---
 
@@ -239,7 +262,7 @@ Convenções: PKs UUID, timestamps `TIMESTAMPTZ`, JSONB em configs/execuções. 
 - ~~Entidades Java/JPA de domínio e repositories~~ — **IMPLEMENTADOS** (Prompt 4: 8 entidades + 8 repositories)
 - Services, DTOs e controllers de domínio (as entidades/repositories existem; a API de domínio, não)
 - Criptografia de credenciais (`secret`)
-- ~~Autenticação / JWT~~ — **IMPLEMENTADA** (Prompt 5: Bearer JWT stateless + BCrypt, endpoints `/api/auth/*` — ver seção “Autenticação”); **autorização de recursos (RBAC)** continua **não implementada** (Prompt 6)
+- ~~Autenticação / JWT~~ — **IMPLEMENTADA** (Prompt 5: Bearer JWT stateless + BCrypt, endpoints `/api/auth/*` — ver seção “Autenticação”); ~~autorização de ownership~~ — **IMPLEMENTADA** (Prompt 6: `CurrentUser` + queries ownership-aware + política 401/403/404 — ver seção “Autorização”); **RBAC (roles)** continua **não implementado**
 - Telas de login/registro no frontend (a API de auth existe; o frontend ainda não a consome)
 - Mensageria funcional (producers/consumers no código da aplicação — RabbitMQ é só infraestrutura)
 - Editor visual de workflows / XYFlow

@@ -52,6 +52,12 @@ public class AuthExceptionHandler {
         return error(HttpStatus.UNAUTHORIZED, ex.getMessage());
     }
 
+    /** 404 anti-enumeração: recurso privado inexistente OU de outro usuário → mesma resposta. */
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ApiError> handleResourceNotFound(ResourceNotFoundException ex) {
+        return error(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
         // Erros próprios do Spring MVC (404/405/...) mantêm o status original.
