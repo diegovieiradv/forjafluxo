@@ -2,7 +2,7 @@
 
 **FlowForge** é uma plataforma de automação visual de workflows — concebida para permitir que usuários desenhem, configurem e executem fluxos de trabalho de forma visual (arrastar-e-soltar), conectando passos de automação em um canvas.
 
-> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose) e a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway) e o schema inicial (8 tabelas) já foi criado. Ainda **não existem** entidades Java de domínio, autenticação, mensageria funcional nem editor visual — não há funcionalidade de domínio.
+> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. Ainda **não existem** autenticação, mensageria funcional nem editor visual — não há services/controllers de domínio nem funcionalidade de domínio exposta.
 
 ---
 
@@ -27,7 +27,7 @@ A visão de longo prazo é um **monólito modular** com frontend e backend separ
 |---|---|---|
 | Frontend | Next.js + React + TypeScript + Tailwind, editor visual (XYFlow) | Next.js + React + TS + Tailwind, apenas página inicial de fundação |
 | Backend | Java 21 + Spring Boot, modular | Java 21 + Spring Boot, endpoint `GET /api/health` |
-| Banco de dados | PostgreSQL (+ Flyway) | Spring Data JPA + driver PostgreSQL + Flyway; migration `V1__create_initial_schema.sql` aplicada (**8 tabelas**); entidades Java de domínio pendentes (Prompt 4) |
+| Banco de dados | PostgreSQL (+ Flyway) | Spring Data JPA + driver PostgreSQL + Flyway; migration `V1__create_initial_schema.sql` aplicada (**8 tabelas**); **8 entidades JPA + 8 repositories** no domínio (Prompt 4) |
 | Mensageria | RabbitMQ | **infra local existe** (RabbitMQ 4 via Docker); aplicação **não conectada**; producers/consumers não implementados |
 | Worker / Engine | Execution Engine + Worker assíncrono | **não implementado** |
 | Auth | JWT / security | **não implementado** |
@@ -41,6 +41,7 @@ A visão de longo prazo é um **monólito modular** com frontend e backend separ
 project-flowforge/
 ├── frontend/          # Next.js (App Router, TypeScript, Tailwind)
 ├── backend/           # Spring Boot (Maven, Java 21)
+│   ├── src/main/java/com/flowforge/domain/  # domínio JPA: model/, enums/, repository/
 │   └── src/main/resources/db/migration/  # migrations Flyway
 ├── docs/              # Documentação do projeto
 ├── docker-compose.yml # Infra local: PostgreSQL + RabbitMQ
@@ -172,7 +173,7 @@ docker compose down -v       # APAGA os volumes — usar com cuidado
 - **Como verificar migrations aplicadas:** consultar `flyway_schema_history` (ex.: `SELECT version, description, success FROM flyway_schema_history;` via `psql`/`docker compose exec postgres ...`) ou rodar `mvn test`, que valida a aplicação (`MigrationAppliedTests`).
 - **Pré-requisito:** PostgreSQL Docker ativo (`docker compose up -d`) antes de `mvn test` / `mvn spring-boot:run`.
 
-**Estrutura criada (8 tabelas)** — schema SQL conceitual, sem entidades Java nesta etapa:
+**Estrutura criada (8 tabelas)** — schema SQL mapeado por entidades JPA (validado via `ddl-auto=validate`):
 
 | Tabela | Propósito |
 |---|---|
@@ -187,13 +188,15 @@ docker compose down -v       # APAGA os volumes — usar com cuidado
 
 Convenções: PKs UUID, timestamps `TIMESTAMPTZ`, JSONB em configs/execuções. `flyway_schema_history` registra **version 1 / success**.
 
-**Limites desta etapa:** existe **schema SQL**; **não existem** entidades Java/JPA, repositories, autenticação nem execução de workflows — são etapas futuras.
+**Limites desta etapa:** existem **schema SQL** e **entidades JPA** mapeadas e validadas (8 entidades + 8 repositories); **não existem** services/controllers de domínio, autenticação nem execução de workflows — são etapas futuras.
 
 ---
 
 ## O que NÃO está implementado (ainda)
 
-- Entidades Java/JPA de domínio e repositories (o **schema SQL** do banco existe; a **camada de domínio Java** não)
+- ~~Entidades Java/JPA de domínio e repositories~~ — **IMPLEMENTADOS** (Prompt 4: 8 entidades + 8 repositories)
+- Services, DTOs e controllers de domínio (as entidades/repositories existem; a API de domínio, não)
+- Criptografia de credenciais (`secret`)
 - Autenticação / autorização / JWT
 - Mensageria funcional (producers/consumers no código da aplicação — RabbitMQ é só infraestrutura)
 - Editor visual de workflows / XYFlow

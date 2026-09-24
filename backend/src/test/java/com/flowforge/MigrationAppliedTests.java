@@ -29,7 +29,7 @@ class MigrationAppliedTests {
     @Test
     void flywayHistoryRecordsVersionOneAsSuccessful() {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT version, description, success FROM flyway_schema_history WHERE installed_rank = 1");
+                "SELECT version, description, success FROM flyway_schema_history WHERE version = '1'");
 
         assertThat(rows).hasSize(1);
         Map<String, Object> row = rows.get(0);
