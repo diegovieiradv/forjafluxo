@@ -42,6 +42,7 @@ class WorkflowVersionPersistenceTests {
     private Workflow createWorkflow(String emailSuffix) {
         User user = new User();
         user.setEmail("version-owner-" + emailSuffix + "@flowforge.test");
+        user.setPasswordHash(DomainTestFixtures.DEMO_PASSWORD_HASH);
         userRepository.saveAndFlush(user);
 
         Workflow workflow = new Workflow();

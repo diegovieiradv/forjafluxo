@@ -6,7 +6,7 @@
 
 | Documento | Status |
 |---|---|
-| [`../README.md`](../README.md) | ✅ Ativo — visão geral, arquitetura planejada, como executar, infra local (Docker), banco de dados (PostgreSQL + Flyway) e modelo de domínio JPA (Prompt 4) |
+| [`../README.md`](../README.md) | ✅ Ativo — visão geral, arquitetura planejada, como executar, infra local (Docker), banco de dados (PostgreSQL + Flyway), modelo de domínio JPA (Prompt 4) e autenticação Bearer JWT + BCrypt (Prompt 5) |
 | Este índice | ✅ Ativo |
 
 ## Planejado (ainda sem documento)
@@ -19,4 +19,4 @@
 
 > Fundação inicial (Prompt 1): a documentação é intencionalmente mínima.
 > Novos documentos serão adicionados conforme cada fase for implementada.
-> O modelo de domínio JPA (Prompt 4) está coberto no README raiz — não exige documento dedicado.
+> O modelo de domínio JPA (Prompt 4) e a autenticação (Prompt 5) estão cobertos no README raiz — não exigem documento dedicado.

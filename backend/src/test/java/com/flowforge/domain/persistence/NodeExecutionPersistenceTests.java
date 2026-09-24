@@ -61,6 +61,7 @@ class NodeExecutionPersistenceTests {
     private Execution createExecution(String emailSuffix) {
         User user = new User();
         user.setEmail("node-exec-owner-" + emailSuffix + "@flowforge.test");
+        user.setPasswordHash(DomainTestFixtures.DEMO_PASSWORD_HASH);
         userRepository.saveAndFlush(user);
 
         Workflow workflow = new Workflow();

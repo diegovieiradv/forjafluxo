@@ -2,7 +2,7 @@
 
 **FlowForge** é uma plataforma de automação visual de workflows — concebida para permitir que usuários desenhem, configurem e executem fluxos de trabalho de forma visual (arrastar-e-soltar), conectando passos de automação em um canvas.
 
-> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. Ainda **não existem** autenticação, mensageria funcional nem editor visual — não há services/controllers de domínio nem funcionalidade de domínio exposta.
+> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check + autenticação: register/login/me), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt** — 42 testes aprovados. Ainda **não existem** autorização de recursos (RBAC), CRUD de workflows, editor visual, mensageria funcional nem telas de login no frontend — não há services/controllers de domínio nem funcionalidade de domínio exposta.
 
 ---
 
@@ -27,10 +27,10 @@ A visão de longo prazo é um **monólito modular** com frontend e backend separ
 |---|---|---|
 | Frontend | Next.js + React + TypeScript + Tailwind, editor visual (XYFlow) | Next.js + React + TS + Tailwind, apenas página inicial de fundação |
 | Backend | Java 21 + Spring Boot, modular | Java 21 + Spring Boot, endpoint `GET /api/health` |
-| Banco de dados | PostgreSQL (+ Flyway) | Spring Data JPA + driver PostgreSQL + Flyway; migration `V1__create_initial_schema.sql` aplicada (**8 tabelas**); **8 entidades JPA + 8 repositories** no domínio (Prompt 4) |
+| Banco de dados | PostgreSQL (+ Flyway) | Spring Data JPA + driver PostgreSQL + Flyway; migrations `V1__create_initial_schema.sql` (8 tabelas) + `V2__add_password_hash_to_users.sql` (`password_hash`); **8 entidades JPA + 8 repositories** no domínio (Prompt 4) |
 | Mensageria | RabbitMQ | **infra local existe** (RabbitMQ 4 via Docker); aplicação **não conectada**; producers/consumers não implementados |
 | Worker / Engine | Execution Engine + Worker assíncrono | **não implementado** |
-| Auth | JWT / security | **não implementado** |
+| Auth | JWT / security | **Bearer JWT stateless (HS256, exp 24h) + BCrypt**; endpoints `/api/auth/*` (register, login, me); **sem logout server-side** (stateless, cliente descarta o token) — ver seção “Autenticação” |
 | Infra | Docker, CI/CD, deploy | Docker Compose local (PG + RabbitMQ) **implementado**; CI/CD, deploy e Kubernetes **não implementados** |
 
 ---
@@ -169,7 +169,7 @@ docker compose down -v       # APAGA os volumes — usar com cuidado
 | `FLOWFORGE_DB_PASSWORD` | `flowforge_dev` |
 
 - **Flyway é a fonte de verdade do schema.** O Hibernate roda com `ddl-auto=validate` — apenas valida, nunca cria nem altera tabelas.
-- **Migrations:** `backend/src/main/resources/db/migration/` — `V1__create_initial_schema.sql` (já aplicada).
+- **Migrations:** `backend/src/main/resources/db/migration/` — `V1__create_initial_schema.sql` (8 tabelas, já aplicada) + `V2__add_password_hash_to_users.sql` (`users.password_hash VARCHAR(60) NOT NULL`, já aplicada).
 - **Como verificar migrations aplicadas:** consultar `flyway_schema_history` (ex.: `SELECT version, description, success FROM flyway_schema_history;` via `psql`/`docker compose exec postgres ...`) ou rodar `mvn test`, que valida a aplicação (`MigrationAppliedTests`).
 - **Pré-requisito:** PostgreSQL Docker ativo (`docker compose up -d`) antes de `mvn test` / `mvn spring-boot:run`.
 
@@ -177,7 +177,7 @@ docker compose down -v       # APAGA os volumes — usar com cuidado
 
 | Tabela | Propósito |
 |---|---|
-| `users` | Usuários do FlowForge (estrutura mínima para futura auth) |
+| `users` | Usuários do FlowForge (auth: `password_hash` adicionado na V2) |
 | `workflows` | Fluxos pertencentes a usuários |
 | `workflow_versions` | Snapshots/versões imutáveis de um workflow |
 | `nodes` | Nós do grafo de uma versão de workflow |
@@ -186,9 +186,51 @@ docker compose down -v       # APAGA os volumes — usar com cuidado
 | `executions` | Execuções de uma versão de workflow (histórico) |
 | `node_executions` | Passo individual de cada execução (histórico por nó) |
 
-Convenções: PKs UUID, timestamps `TIMESTAMPTZ`, JSONB em configs/execuções. `flyway_schema_history` registra **version 1 / success**.
+Convenções: PKs UUID, timestamps `TIMESTAMPTZ`, JSONB em configs/execuções. `flyway_schema_history` registra **versions 1 e 2 / success**.
 
-**Limites desta etapa:** existem **schema SQL** e **entidades JPA** mapeadas e validadas (8 entidades + 8 repositories); **não existem** services/controllers de domínio, autenticação nem execução de workflows — são etapas futuras.
+**Limites desta etapa:** existem **schema SQL** e **entidades JPA** mapeadas e validadas (8 entidades + 8 repositories). A **autenticação** (Prompt 5) está implementada; **não existem** services/controllers de domínio, autorização de recursos (RBAC) nem execução de workflows — são etapas futuras.
+
+---
+
+## Autenticação (Prompt 5)
+
+**Estratégia: Bearer JWT stateless (HS256, exp 24h) + BCrypt.** O JWT foi escolhido porque frontend e backend são apps separadas com APIs que poderão ser consumidas por outros clientes no futuro: o token viaja no header `Authorization` (não em cookie/sessão), o servidor permanece **stateless** (sem sessão armazenada) e, por não haver cookie de sessão, o **CSRF fica desabilitado** por construção (a proteção relevante é o header de CORS restrito, nunca `*`).
+
+### Endpoints
+
+| Método | Rota | Auth | Sucesso | Erros |
+|---|---|---|---|---|
+| `POST` | `/api/auth/register` | público | `201` `{id, email, displayName, createdAt}` | `400` (validação), `409` (email já existe) |
+| `POST` | `/api/auth/login` | público | `200` `{token, tokenType: "Bearer", expiresIn: 86400}` | `401` genérico `"Invalid email or password"` (sem enumeração de usuários) |
+| `GET` | `/api/auth/me` | `Authorization: Bearer <token>` | `200` UserResponse | `401` sem token / token inválido |
+
+- **Rotas públicas:** `/api/health`, `POST /api/auth/register`, `POST /api/auth/login`. **Demais rotas** exigem token Bearer.
+- **Sem logout server-side:** como o JWT é stateless e não há blacklist, não existe endpoint de logout — o cliente **descarta o token** localmente até ele expirar (24h).
+
+### Política de senha
+
+- **8–128 caracteres**, exigindo **minúscula + maiúscula + dígito**.
+- Armazenamento com **BCrypt**; o hash (`password_hash`) **nunca** aparece em resposta ou log.
+- Email normalizado em **lowercase**; busca por email **case-insensitive**.
+
+### Configuração (env)
+
+| Variável | Valor (dev) | Observação |
+|---|---|---|
+| `FLOWFORGE_JWT_SECRET` | placeholder de desenvolvimento | segredo HS256 (`app.jwt.secret`) — usar valor forte em produção |
+| `app.jwt.expiry-seconds` | `86400` (24h) | expiração do token (retornada como `expiresIn` no login) |
+| `FLOWFORGE_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | CORS restrito às origens do frontend — **nunca** `*` |
+
+### Migration V2
+
+- `V2__add_password_hash_to_users.sql` — adiciona `users.password_hash VARCHAR(60) NOT NULL` à tabela `users` (que estava vazia). `V1__create_initial_schema.sql` permanece intacta.
+
+### Limites desta etapa
+
+- **Sem logout server-side** (stateless, sem blacklist — cliente descarta o token).
+- **Sem refresh token**, **sem rate-limit**.
+- Autenticação **sim**; **autorização de recursos (RBAC)** fica para o **Prompt 6**.
+- Validação: **42 testes aprovados** (Tester 42/42; Reviewer aprovado sem blockers).
 
 ---
 
@@ -197,7 +239,8 @@ Convenções: PKs UUID, timestamps `TIMESTAMPTZ`, JSONB em configs/execuções. 
 - ~~Entidades Java/JPA de domínio e repositories~~ — **IMPLEMENTADOS** (Prompt 4: 8 entidades + 8 repositories)
 - Services, DTOs e controllers de domínio (as entidades/repositories existem; a API de domínio, não)
 - Criptografia de credenciais (`secret`)
-- Autenticação / autorização / JWT
+- ~~Autenticação / JWT~~ — **IMPLEMENTADA** (Prompt 5: Bearer JWT stateless + BCrypt, endpoints `/api/auth/*` — ver seção “Autenticação”); **autorização de recursos (RBAC)** continua **não implementada** (Prompt 6)
+- Telas de login/registro no frontend (a API de auth existe; o frontend ainda não a consome)
 - Mensageria funcional (producers/consumers no código da aplicação — RabbitMQ é só infraestrutura)
 - Editor visual de workflows / XYFlow
 - Workflows de domínio (modelação, nós, edges)

@@ -3,6 +3,8 @@ package com.flowforge.domain.model;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -21,6 +23,10 @@ public class User extends BaseEntity {
 
     @Column(name = "display_name", length = 100, nullable = true)
     private String displayName;
+
+    /** Hash BCrypt (60 chars); nunca serializado em JSON nem logado. */
+    @Column(name = "password_hash", length = 60, nullable = false)
+    private String passwordHash;
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
     private List<Workflow> workflows = new ArrayList<>();
@@ -58,5 +64,15 @@ public class User extends BaseEntity {
 
     public void setCredentials(List<Credential> credentials) {
         this.credentials = credentials;
+    }
+
+    @JsonIgnore
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    /** Recebe o hash JÁ codificado (AuthService chama PasswordEncoder.encode antes). */
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 }

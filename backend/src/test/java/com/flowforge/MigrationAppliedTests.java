@@ -42,6 +42,31 @@ class MigrationAppliedTests {
     }
 
     @Test
+    void flywayHistoryRecordsVersionTwoAsSuccessful() {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT version, description, success FROM flyway_schema_history WHERE version = '2'");
+
+        assertThat(rows).hasSize(1);
+        Map<String, Object> row = rows.get(0);
+        assertThat(row.get("version")).asString().isEqualTo("2");
+        assertThat(row.get("description").toString().replace(' ', '_'))
+                .contains("add_password_hash_to_users");
+        assertThat(row.get("success")).isEqualTo(Boolean.TRUE);
+    }
+
+    @Test
+    void usersPasswordHashColumnExistsAndIsNotNull() {
+        List<Map<String, Object>> columns = jdbcTemplate.queryForList(
+                "SELECT data_type, is_nullable FROM information_schema.columns "
+                        + "WHERE table_schema = 'public' AND table_name = 'users' "
+                        + "AND column_name = 'password_hash'");
+
+        assertThat(columns).hasSize(1);
+        assertThat(columns.get(0).get("data_type")).isEqualTo("character varying");
+        assertThat(columns.get(0).get("is_nullable")).asString().isEqualTo("NO");
+    }
+
+    @Test
     void allEightDomainTablesExist() {
         List<String> tables = jdbcTemplate.queryForList(
                 "SELECT table_name FROM information_schema.tables "

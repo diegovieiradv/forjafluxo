@@ -37,6 +37,7 @@ class CredentialPersistenceTests {
     private User createUser(String email) {
         User user = new User();
         user.setEmail(email);
+        user.setPasswordHash(DomainTestFixtures.DEMO_PASSWORD_HASH);
         return userRepository.saveAndFlush(user);
     }
 
