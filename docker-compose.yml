@@ -1,0 +1,53 @@
+# FlowForge — infraestrutura local de desenvolvimento
+# Serviços somente de infra (PostgreSQL + RabbitMQ).
+# Uso: docker compose up -d
+# As variáveis vêm de `.env` (ver .env.example); defaults seguros de dev estão embutidos.
+
+services:
+  # PostgreSQL — banco de dados do backend
+  postgres:
+    image: postgres:17-alpine
+    container_name: flowforge-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-flowforge}
+      POSTGRES_USER: ${POSTGRES_USER:-flowforge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flowforge_dev}
+    ports:
+      # Host 5433 evita conflito com PostgreSQL nativo do Windows na 5432
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Aguarda o PG aceitar conexões no banco alvo
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-flowforge} -d ${POSTGRES_DB:-flowforge}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  # RabbitMQ — fila de mensagens (management UI na 15672)
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: flowforge-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-flowforge}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-flowforge_dev}
+    ports:
+      - "${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      # Ping simples do nó RabbitMQ
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+# Volumes nomeados — preservam dados entre restarts
+volumes:
+  pgdata:
+  rabbitmq_data:

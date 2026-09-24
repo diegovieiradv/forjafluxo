@@ -6,7 +6,7 @@
 
 | Documento | Status |
 |---|---|
-| [`../README.md`](../README.md) | ✅ Ativo — visão geral, arquitetura planejada, como executar |
+| [`../README.md`](../README.md) | ✅ Ativo — visão geral, arquitetura planejada, como executar, infra local (Docker) |
 | Este índice | ✅ Ativo |
 
 ## Planejado (ainda sem documento)
