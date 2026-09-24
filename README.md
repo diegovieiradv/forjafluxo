@@ -2,7 +2,7 @@
 
 **FlowForge** é uma plataforma de automação visual de workflows — concebida para permitir que usuários desenhem, configurem e executem fluxos de trabalho de forma visual (arrastar-e-soltar), conectando passos de automação em um canvas.
 
-> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check) e a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose). A aplicação ainda **não está conectada** ao banco de dados nem à mensageria — não há funcionalidade de domínio.
+> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose) e a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway) e o schema inicial (8 tabelas) já foi criado. Ainda **não existem** entidades Java de domínio, autenticação, mensageria funcional nem editor visual — não há funcionalidade de domínio.
 
 ---
 
@@ -27,7 +27,7 @@ A visão de longo prazo é um **monólito modular** com frontend e backend separ
 |---|---|---|
 | Frontend | Next.js + React + TypeScript + Tailwind, editor visual (XYFlow) | Next.js + React + TS + Tailwind, apenas página inicial de fundação |
 | Backend | Java 21 + Spring Boot, modular | Java 21 + Spring Boot, endpoint `GET /api/health` |
-| Banco de dados | PostgreSQL (+ Flyway) | **infra local existe** (PostgreSQL 17 via Docker); aplicação **não conectada**; migrations/Flyway não implementados |
+| Banco de dados | PostgreSQL (+ Flyway) | Spring Data JPA + driver PostgreSQL + Flyway; migration `V1__create_initial_schema.sql` aplicada (**8 tabelas**); entidades Java de domínio pendentes (Prompt 4) |
 | Mensageria | RabbitMQ | **infra local existe** (RabbitMQ 4 via Docker); aplicação **não conectada**; producers/consumers não implementados |
 | Worker / Engine | Execution Engine + Worker assíncrono | **não implementado** |
 | Auth | JWT / security | **não implementado** |
@@ -41,6 +41,7 @@ A visão de longo prazo é um **monólito modular** com frontend e backend separ
 project-flowforge/
 ├── frontend/          # Next.js (App Router, TypeScript, Tailwind)
 ├── backend/           # Spring Boot (Maven, Java 21)
+│   └── src/main/resources/db/migration/  # migrations Flyway
 ├── docs/              # Documentação do projeto
 ├── docker-compose.yml # Infra local: PostgreSQL + RabbitMQ
 ├── .env.example       # Variáveis de ambiente (copiar para .env)
@@ -80,6 +81,8 @@ npx tsc --noEmit
 ```
 
 ### Backend
+
+> **Pré-requisito:** o PostgreSQL do Docker Compose deve estar ativo (`docker compose up -d`) antes de `mvn test` ou `mvn spring-boot:run` — ver seção de infraestrutura local.
 
 ```powershell
 cd backend
@@ -147,18 +150,52 @@ docker compose down -v       # APAGA os volumes — usar com cuidado
 
 **Propósito dos serviços:**
 
-- **PostgreSQL** — futuro banco de dados do backend.
+- **PostgreSQL** — banco de dados do backend (conectado nesta etapa via Flyway/JPA).
 - **RabbitMQ** — futura mensageria (fila entre backend e worker/engine).
 
-> **Aviso:** frontend e backend **ainda não estão conectados** a estes serviços nesta etapa — apenas a infraestrutura local existe.
+> **Aviso:** o backend **já conecta** ao PostgreSQL (ver seção “Banco de dados” abaixo). RabbitMQ continua apenas como infraestrutura — **não integrado** à aplicação. O frontend permanece sem conexão com estes serviços.
+
+---
+
+## Banco de dados (PostgreSQL + Flyway)
+
+**Como o backend conecta** — datasource configurável por variáveis de ambiente:
+
+| Variável | Default (dev local) |
+|---|---|
+| `FLOWFORGE_DB_URL` | `jdbc:postgresql://localhost:5433/flowforge` |
+| `FLOWFORGE_DB_USER` | `flowforge` |
+| `FLOWFORGE_DB_PASSWORD` | `flowforge_dev` |
+
+- **Flyway é a fonte de verdade do schema.** O Hibernate roda com `ddl-auto=validate` — apenas valida, nunca cria nem altera tabelas.
+- **Migrations:** `backend/src/main/resources/db/migration/` — `V1__create_initial_schema.sql` (já aplicada).
+- **Como verificar migrations aplicadas:** consultar `flyway_schema_history` (ex.: `SELECT version, description, success FROM flyway_schema_history;` via `psql`/`docker compose exec postgres ...`) ou rodar `mvn test`, que valida a aplicação (`MigrationAppliedTests`).
+- **Pré-requisito:** PostgreSQL Docker ativo (`docker compose up -d`) antes de `mvn test` / `mvn spring-boot:run`.
+
+**Estrutura criada (8 tabelas)** — schema SQL conceitual, sem entidades Java nesta etapa:
+
+| Tabela | Propósito |
+|---|---|
+| `users` | Usuários do FlowForge (estrutura mínima para futura auth) |
+| `workflows` | Fluxos pertencentes a usuários |
+| `workflow_versions` | Snapshots/versões imutáveis de um workflow |
+| `nodes` | Nós do grafo de uma versão de workflow |
+| `connections` | Arestas entre nós (conexões do grafo) |
+| `credentials` | Credenciais de integração por usuário |
+| `executions` | Execuções de uma versão de workflow (histórico) |
+| `node_executions` | Passo individual de cada execução (histórico por nó) |
+
+Convenções: PKs UUID, timestamps `TIMESTAMPTZ`, JSONB em configs/execuções. `flyway_schema_history` registra **version 1 / success**.
+
+**Limites desta etapa:** existe **schema SQL**; **não existem** entidades Java/JPA, repositories, autenticação nem execução de workflows — são etapas futuras.
 
 ---
 
 ## O que NÃO está implementado (ainda)
 
+- Entidades Java/JPA de domínio e repositories (o **schema SQL** do banco existe; a **camada de domínio Java** não)
 - Autenticação / autorização / JWT
-- Integração da aplicação com banco de dados (conexão, migrations Flyway/PostgreSQL)
-- Mensageria funcional (producers/consumers no código da aplicação)
+- Mensageria funcional (producers/consumers no código da aplicação — RabbitMQ é só infraestrutura)
 - Editor visual de workflows / XYFlow
 - Workflows de domínio (modelação, nós, edges)
 - Execution Engine e Worker

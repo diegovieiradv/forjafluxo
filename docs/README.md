@@ -6,13 +6,13 @@
 
 | Documento | Status |
 |---|---|
-| [`../README.md`](../README.md) | ✅ Ativo — visão geral, arquitetura planejada, como executar, infra local (Docker) |
+| [`../README.md`](../README.md) | ✅ Ativo — visão geral, arquitetura planejada, como executar, infra local (Docker), banco de dados (PostgreSQL + Flyway) |
 | Este índice | ✅ Ativo |
 
 ## Planejado (ainda sem documento)
 
 - Especificação da API
-- Modelo de dados / banco
+- Modelo de dados / banco (schema inicial coberto no README raiz; documento dedicado pendente)
 - Modelo de workflows (nós, edges, execução)
 - Contrato de mensageria (RabbitMQ)
 - Guias de operação e deploy
