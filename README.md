@@ -2,7 +2,7 @@
 
 **FlowForge** é uma plataforma de automação visual de workflows — concebida para permitir que usuários desenhem, configurem e executem fluxos de trabalho de forma visual (arrastar-e-soltar), conectando passos de automação em um canvas.
 
-> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5) + autorização/ownership (Prompt 6).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check + autenticação: register/login/me), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt**. A autorização de ownership (Prompt 6) introduz `CurrentUser` (leitura centralizada do usuário autenticado), queries ownership-aware (`findByIdAndUser_Id`/`existsByIdAndUser_Id`) e a política **401/403/404 anti-enumeração** — ver seção “Autorização”. **54 testes aprovados**. Ainda **não existem** RBAC (roles), CRUD de workflows, editor visual, mensageria funcional nem telas de login no frontend — não há services/controllers de domínio nem funcionalidade de domínio exposta.
+> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5) + autorização/ownership (Prompt 6) + CRUD de workflows (Prompt 7).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check, autenticação: register/login/me, e a API REST de workflows `/api/workflows`), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt**. A autorização de ownership (Prompt 6) introduz `CurrentUser` (leitura centralizada do usuário autenticado), queries ownership-aware (`findByIdAndUser_Id`/`existsByIdAndUser_Id`) e a política **401/403/404 anti-enumeração** — ver seção “Autorização”. O **CRUD de workflows** (Prompt 7) expõe `POST/GET/PUT/DELETE /api/workflows` com paginação, payload validado e a mesma política de ownership — ver seção “API de workflows”. **76 testes aprovados** (54 do baseline do Prompt 6 + 22 novos do Prompt 7). Ainda **não existem** RBAC (roles), editor visual, versionamento/publicação de workflows, execution engine, mensageria funcional nem telas de login no frontend.
 
 ---
 
@@ -26,7 +26,7 @@ A visão de longo prazo é um **monólito modular** com frontend e backend separ
 | Camada | Planejado | Implementado HOJE |
 |---|---|---|
 | Frontend | Next.js + React + TypeScript + Tailwind, editor visual (XYFlow) | Next.js + React + TS + Tailwind, apenas página inicial de fundação |
-| Backend | Java 21 + Spring Boot, modular | Java 21 + Spring Boot, endpoint `GET /api/health` |
+| Backend | Java 21 + Spring Boot, modular | Java 21 + Spring Boot; endpoints `GET /api/health`, `/api/auth/*` e CRUD `/api/workflows` (Prompt 7) |
 | Banco de dados | PostgreSQL (+ Flyway) | Spring Data JPA + driver PostgreSQL + Flyway; migrations `V1__create_initial_schema.sql` (8 tabelas) + `V2__add_password_hash_to_users.sql` (`password_hash`); **8 entidades JPA + 8 repositories** no domínio (Prompt 4) |
 | Mensageria | RabbitMQ | **infra local existe** (RabbitMQ 4 via Docker); aplicação **não conectada**; producers/consumers não implementados |
 | Worker / Engine | Execution Engine + Worker assíncrono | **não implementado** |
@@ -42,6 +42,7 @@ project-flowforge/
 ├── frontend/          # Next.js (App Router, TypeScript, Tailwind)
 ├── backend/           # Spring Boot (Maven, Java 21)
 │   ├── src/main/java/com/flowforge/domain/  # domínio JPA: model/, enums/, repository/
+│   ├── src/main/java/com/flowforge/workflow/  # API de workflows: controller, service, dto/
 │   └── src/main/resources/db/migration/  # migrations Flyway
 ├── docs/              # Documentação do projeto
 ├── docker-compose.yml # Infra local: PostgreSQL + RabbitMQ
@@ -188,7 +189,7 @@ docker compose down -v       # APAGA os volumes — usar com cuidado
 
 Convenções: PKs UUID, timestamps `TIMESTAMPTZ`, JSONB em configs/execuções. `flyway_schema_history` registra **versions 1 e 2 / success**.
 
-**Limites desta etapa:** existem **schema SQL** e **entidades JPA** mapeadas e validadas (8 entidades + 8 repositories). A **autenticação** (Prompt 5) está implementada; **não existem** services/controllers de domínio, autorização de recursos (RBAC) nem execução de workflows — são etapas futuras.
+**Limites desta etapa:** existem **schema SQL** e **entidades JPA** mapeadas e validadas (8 entidades + 8 repositories). A **autenticação** (Prompt 5), a **autorização de ownership** (Prompt 6) e o **CRUD de workflows** (Prompt 7) estão implementados; **não existem** RBAC (roles), API de credenciais nem execução de workflows — são etapas futuras.
 
 ---
 
@@ -250,23 +251,114 @@ Camada de autorização por **dono do recurso**, sem RBAC/roles nesta etapa.
 
 - **`CurrentUser`** (`com.flowforge.auth.security`): único componente que lê o usuário autenticado — `SecurityContextHolder` → principal `Jwt` → `UUID` da claim `sub`. **Não** revalida a assinatura do token (o resource server já validou antes do controller). `GET /api/auth/me` usa este componente (parsing manual removido do controller).
 - **Queries ownership-aware** em `WorkflowRepository` e `CredentialRepository`: `findByIdAndUser_Id(id, userId)` e `existsByIdAndUser_Id(id, userId)` — um UUID de id conhecido **não** é autorização (anti-IDOR). Os endpoints usam a query; vazio/false → `ResourceNotFoundException` (404).
-- **Sem `@PreAuthorize`/method security** nesta etapa: o ownership vive na query (mais testável). Sem RBAC, sem roles, sem migration nova, sem endpoints de CRUD de workflow (Prompt 7) e sem API de credenciais.
+- **Sem `@PreAuthorize`/method security** nesta etapa: o ownership vive na query (mais testável). Sem RBAC, sem roles, sem migration nova e sem API de credenciais. O CRUD de workflows (Prompt 7) **reusa esta mesma política** — ver seção “API de workflows”.
 - **Descendentes** (`workflow_versions`, `nodes`, `connections`, `executions`, ...): **não** carregam `user_id`; no futuro herdam autorização via join ao workflow raiz (`findByIdAndUser_Id`) — não duplicar coluna de usuário.
 
 Validação: **54 testes aprovados** (42 anteriores + 12 novos de autorização/ownership).
 
 ---
 
+## API de workflows — CRUD (Prompt 7)
+
+Primeira API de domínio do backend: CRUD de workflows em `/api/workflows`, com isolamento por usuário. **Todas as rotas exigem** `Authorization: Bearer <JWT>` (protegidas por `anyRequest().authenticated()`); as únicas rotas públicas continuam `/api/health`, `POST /api/auth/register` e `POST /api/auth/login`.
+
+### Endpoints
+
+| Método | Rota | Sucesso | Erros |
+|---|---|---|---|
+| `POST` | `/api/workflows` | `201` WorkflowResponse (status inicial `DRAFT`) | `400`, `401`, `500` |
+| `GET` | `/api/workflows?page=&size=` | `200` Page — só os workflows do usuário autenticado | `401`, `500` |
+| `GET` | `/api/workflows/{id}` | `200` WorkflowResponse | `401`, `404`, `500` |
+| `PUT` | `/api/workflows/{id}` | `200` WorkflowResponse | `400`, `401`, `404`, `500` |
+| `DELETE` | `/api/workflows/{id}` | `204` (sem corpo) | `401`, `404`, `409`, `500` |
+
+`{id}` é um **UUID**. Não há endpoints de versão, publicação ou execução nesta etapa (ver “Limitações desta etapa”).
+
+### Contrato
+
+**Request** — mesmo payload para `POST` e `PUT` (`WorkflowRequest`):
+
+```json
+{ "name": "Meu workflow", "description": "descrição opcional" }
+```
+
+- `name` — **obrigatório**: não-blank, 1–200 caracteres (trim aplicado pelo servidor).
+- `description` — **opcional**: texto livre, sem limite de tamanho; valor em branco é normalizado para `null`.
+
+**Response** — criado, atualizado ou consultado (`WorkflowResponse`):
+
+```json
+{
+  "id": "3f8a1c2e-0f2b-4c7d-9a11-5e6d7c8b9a01",
+  "name": "Meu workflow",
+  "description": "descrição opcional",
+  "status": "DRAFT",
+  "createdAt": "2026-09-25T12:00:00Z",
+  "updatedAt": "2026-09-25T12:00:00Z"
+}
+```
+
+- `status` nasce `DRAFT` e é **definido pela aplicação** — o cliente não envia status.
+- `PUT` **substitui** `name`/`description` (não faz merge parcial) e **não altera** `status`, dono (`userId`) nem `createdAt`; `updatedAt` é regenerado na atualização.
+- O `userId`/dono **nunca** aparece na resposta.
+
+### Paginação (`GET /api/workflows`)
+
+Resposta no formato `Page` do Spring Data:
+
+| Campo | Conteúdo |
+|---|---|
+| `content` | lista de WorkflowResponse da página atual |
+| `totalElements` | total de workflows do usuário |
+| `totalPages` | total de páginas |
+| `number` | página atual (base 0) |
+| `size` | tamanho efetivo da página |
+
+- `page`: default `0` (valor negativo é corrigido para `0`).
+- `size`: default `20`, **máximo `100`** (clamp defensivo; mínimo `1`).
+- Ordenação **fixa** `updatedAt DESC, id ASC` (desempate determinístico). O `sort` enviado pelo cliente é **ignorado** — mantém a paginação estável e evita erro por propriedade de ordenação inexistente.
+
+### Política de erros
+
+Envelope único **`ApiError {status, error, message}`** (`error` = reason phrase HTTP):
+
+| Status | Quando | `message` |
+|---|---|---|
+| `400` | payload inválido (validação de `name`) ou body malformado | `name: must not be blank` / `name: must be between 1 and 200 characters` (erros de campo juntos por `; `) ou `Malformed request body` |
+| `401` | sem token, token inválido/expirado ou usuário do token não existe mais | `Unauthorized` |
+| `404` | recurso **inexistente OU pertencente a outro usuário** — mesmo corpo | `Resource not found` |
+| `409` | `DELETE` de workflow com histórico de execuções (FK RESTRICT em `executions`) | `Workflow has executions and cannot be deleted` |
+| `500` | erro interno controlado | `Internal server error` — **sem** stacktrace, SQL ou IDs no corpo (detalhe só no log do servidor) |
+
+**Anti-enumeração:** id inexistente e id de outro usuário produzem **exatamente o mesmo `404`** — a resposta nunca confirma a existência de um id alheio. O `409` também usa mensagem fixa, sem detalhes do banco.
+
+### Ownership e mass assignment
+
+- O dono vem **sempre** do token autenticado (`CurrentUser`), nunca do request.
+- O DTO de entrada só expõe `name`/`description`: enviar `id`, `status` ou `userId` no body é **ignorado** (mass assignment impossível por construção).
+- Toda leitura/mutação passa pela query ownership-aware `findByIdAndUser_Id`; a listagem usa `findAllByUser_Id` (nunca `findAll()`) — ver seção “Autorização”.
+
+### Limitações desta etapa
+
+- **Sem versionamento de workflow**: `workflow_versions` existe no schema/entidade, mas **não há API** de versões.
+- **Sem draft/publish**: `status` nasce `DRAFT` e não há transição de status nesta etapa.
+- **Sem editor visual** (XYFlow) e sem modelação de nós/edges.
+- **Sem execution engine** e **sem RabbitMQ/AMQP no backend** (o RabbitMQ é apenas infraestrutura Docker).
+- **Sem webhook** e **sem RBAC** (roles).
+
+---
+
 ## O que NÃO está implementado (ainda)
 
 - ~~Entidades Java/JPA de domínio e repositories~~ — **IMPLEMENTADOS** (Prompt 4: 8 entidades + 8 repositories)
-- Services, DTOs e controllers de domínio (as entidades/repositories existem; a API de domínio, não)
+- ~~Services, DTOs e controllers de domínio~~ — **IMPLEMENTADOS para workflows** (Prompt 7: `WorkflowService`, DTOs, `WorkflowController`); **API de credenciais e demais recursos** continuam sem service/controller
 - Criptografia de credenciais (`secret`)
 - ~~Autenticação / JWT~~ — **IMPLEMENTADA** (Prompt 5: Bearer JWT stateless + BCrypt, endpoints `/api/auth/*` — ver seção “Autenticação”); ~~autorização de ownership~~ — **IMPLEMENTADA** (Prompt 6: `CurrentUser` + queries ownership-aware + política 401/403/404 — ver seção “Autorização”); **RBAC (roles)** continua **não implementado**
 - Telas de login/registro no frontend (a API de auth existe; o frontend ainda não a consome)
 - Mensageria funcional (producers/consumers no código da aplicação — RabbitMQ é só infraestrutura)
 - Editor visual de workflows / XYFlow
-- Workflows de domínio (modelação, nós, edges)
+- Conteúdo do workflow: modelação de nós/edges e versões (`WorkflowVersion`) — o CRUD (Prompt 7) gerencia só `name`/`description`/`status`
+- Draft/publish de workflow (o `status` nasce `DRAFT` e não transiciona nesta etapa)
 - Execution Engine e Worker
 - Webhooks
 - CI/CD / deploy / Kubernetes (a infra local Docker Compose existe; pipeline e publicação, não)

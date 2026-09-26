@@ -2,6 +2,8 @@ package com.flowforge.auth.exception;
 
 import java.util.stream.Collectors;
 
+import com.flowforge.workflow.WorkflowHasExecutionsException;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -39,6 +41,12 @@ public class AuthExceptionHandler {
 
     @ExceptionHandler(DuplicateEmailException.class)
     public ResponseEntity<ApiError> handleDuplicateEmail(DuplicateEmailException ex) {
+        return error(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** 409: workflow com histórico de execuções não pode ser apagado — mensagem genérica, sem SQL/detalhes. */
+    @ExceptionHandler(WorkflowHasExecutionsException.class)
+    public ResponseEntity<ApiError> handleWorkflowHasExecutions(WorkflowHasExecutionsException ex) {
         return error(HttpStatus.CONFLICT, ex.getMessage());
     }
 

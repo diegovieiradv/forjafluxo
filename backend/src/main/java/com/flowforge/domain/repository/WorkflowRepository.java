@@ -5,6 +5,9 @@ import java.util.UUID;
 
 import com.flowforge.domain.model.Workflow;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
@@ -26,4 +29,12 @@ public interface WorkflowRepository extends JpaRepository<Workflow, UUID> {
 
     /** Existência autorizada (p/ 404 anti-enumeração sem carregar a entidade). */
     boolean existsByIdAndUser_Id(UUID id, UUID userId);
+
+    /**
+     * Listagem paginada de UM usuário — nunca {@code findAll()} na API de
+     * usuário. O {@code user} vem no graph para não depender de lazy-loading
+     * fora da transação ({@code open-in-view=false}).
+     */
+    @EntityGraph(attributePaths = {"user"})
+    Page<Workflow> findAllByUser_Id(UUID userId, Pageable pageable);
 }
