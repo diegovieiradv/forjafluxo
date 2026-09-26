@@ -3,6 +3,8 @@ package com.flowforge.auth.exception;
 import java.util.stream.Collectors;
 
 import com.flowforge.workflow.WorkflowHasExecutionsException;
+import com.flowforge.workflow.WorkflowVersionAlreadyPublishedException;
+import com.flowforge.workflow.WorkflowVersionConflictException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +49,19 @@ public class AuthExceptionHandler {
     /** 409: workflow com histórico de execuções não pode ser apagado — mensagem genérica, sem SQL/detalhes. */
     @ExceptionHandler(WorkflowHasExecutionsException.class)
     public ResponseEntity<ApiError> handleWorkflowHasExecutions(WorkflowHasExecutionsException ex) {
+        return error(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** 409: publicar de novo uma versão já ACTIVE — mensagem genérica fixa, sem ids/status internos. */
+    @ExceptionHandler(WorkflowVersionAlreadyPublishedException.class)
+    public ResponseEntity<ApiError> handleWorkflowVersionAlreadyPublished(
+            WorkflowVersionAlreadyPublishedException ex) {
+        return error(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** 409: UNIQUE (workflow_id, version_number) violada — fallback de numeração, sem SQL/detalhes. */
+    @ExceptionHandler(WorkflowVersionConflictException.class)
+    public ResponseEntity<ApiError> handleWorkflowVersionConflict(WorkflowVersionConflictException ex) {
         return error(HttpStatus.CONFLICT, ex.getMessage());
     }
 

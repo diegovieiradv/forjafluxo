@@ -2,7 +2,7 @@
 
 **FlowForge** é uma plataforma de automação visual de workflows — concebida para permitir que usuários desenhem, configurem e executem fluxos de trabalho de forma visual (arrastar-e-soltar), conectando passos de automação em um canvas.
 
-> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5) + autorização/ownership (Prompt 6) + CRUD de workflows (Prompt 7).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check, autenticação: register/login/me, e a API REST de workflows `/api/workflows`), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt**. A autorização de ownership (Prompt 6) introduz `CurrentUser` (leitura centralizada do usuário autenticado), queries ownership-aware (`findByIdAndUser_Id`/`existsByIdAndUser_Id`) e a política **401/403/404 anti-enumeração** — ver seção “Autorização”. O **CRUD de workflows** (Prompt 7) expõe `POST/GET/PUT/DELETE /api/workflows` com paginação, payload validado e a mesma política de ownership — ver seção “API de workflows”. **76 testes aprovados** (54 do baseline do Prompt 6 + 22 novos do Prompt 7). Ainda **não existem** RBAC (roles), editor visual, versionamento/publicação de workflows, execution engine, mensageria funcional nem telas de login no frontend.
+> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5) + autorização/ownership (Prompt 6) + CRUD de workflows (Prompt 7) + versionamento de workflows (Prompt 8).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check, autenticação: register/login/me, a API REST de workflows `/api/workflows` e a API de versões `/api/workflows/{workflowId}/versions`), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt**. A autorização de ownership (Prompt 6) introduz `CurrentUser` (leitura centralizada do usuário autenticado), queries ownership-aware (`findByIdAndUser_Id`/`existsByIdAndUser_Id`) e a política **401/403/404 anti-enumeração** — ver seção “Autorização”. O **CRUD de workflows** (Prompt 7) expõe `POST/GET/PUT/DELETE /api/workflows` com paginação, payload validado e a mesma política de ownership — ver seção “API de workflows”. O **versionamento de workflows** (Prompt 8) expõe criação/listagem/leitura/publicação de versões em `/api/workflows/{workflowId}/versions` (`DRAFT → ACTIVE`) — ver seção “API de workflow versions”. **102 testes aprovados** (76 do baseline + 26 novos do Prompt 8: 20 de integração + 6 IDOR). Ainda **não existem** RBAC (roles), editor visual, execution engine, mensageria funcional nem telas de login no frontend.
 
 ---
 
@@ -26,7 +26,7 @@ A visão de longo prazo é um **monólito modular** com frontend e backend separ
 | Camada | Planejado | Implementado HOJE |
 |---|---|---|
 | Frontend | Next.js + React + TypeScript + Tailwind, editor visual (XYFlow) | Next.js + React + TS + Tailwind, apenas página inicial de fundação |
-| Backend | Java 21 + Spring Boot, modular | Java 21 + Spring Boot; endpoints `GET /api/health`, `/api/auth/*` e CRUD `/api/workflows` (Prompt 7) |
+| Backend | Java 21 + Spring Boot, modular | Java 21 + Spring Boot; endpoints `GET /api/health`, `/api/auth/*`, CRUD `/api/workflows` (Prompt 7) e versões `/api/workflows/{workflowId}/versions` (Prompt 8) |
 | Banco de dados | PostgreSQL (+ Flyway) | Spring Data JPA + driver PostgreSQL + Flyway; migrations `V1__create_initial_schema.sql` (8 tabelas) + `V2__add_password_hash_to_users.sql` (`password_hash`); **8 entidades JPA + 8 repositories** no domínio (Prompt 4) |
 | Mensageria | RabbitMQ | **infra local existe** (RabbitMQ 4 via Docker); aplicação **não conectada**; producers/consumers não implementados |
 | Worker / Engine | Execution Engine + Worker assíncrono | **não implementado** |
@@ -348,17 +348,48 @@ Envelope único **`ApiError {status, error, message}`** (`error` = reason phrase
 
 ---
 
+## API de workflow versions — versionamento (Prompt 8)
+
+API de versões de workflow em `/api/workflows/{workflowId}/versions`: criação, listagem paginada, leitura por id e publicação. **Todas as rotas exigem** `Authorization: Bearer <JWT>` — qualquer requisição sem token responde `401`. O dono é resolvido sempre pelo usuário autenticado (`CurrentUser`), em cadeia até o workflow raiz — ver seção “Autorização”.
+
+### Endpoints
+
+| Método | Rota | Sucesso | Erros |
+|---|---|---|---|
+| `POST` | `/api/workflows/{workflowId}/versions` | `201` `{id, versionNumber, status, createdAt, updatedAt}` — cria `DRAFT` com `versionNumber = MAX+1` (`1` na primeira) | `401`, `404` |
+| `GET` | `/api/workflows/{workflowId}/versions?page=&size=` | `200` Page da mesma DTO — ordenado `versionNumber DESC` | `401`, `404` |
+| `GET` | `/api/workflows/{workflowId}/versions/{versionId}` | `200` (mesma DTO) | `401`, `404` |
+| `POST` | `/api/workflows/{workflowId}/versions/{versionId}/publish` | `200` com `status: "ACTIVE"` | `401`, `404`, `409` |
+
+- `{workflowId}` e `{versionId}` são **UUIDs**. A cadeia workflow + versão é validada pelo usuário autenticado: **inexistente e alheio produzem o mesmo `404`** (`Resource not found`, anti-enumeração).
+- Os endpoints de escrita **não declaram `@RequestBody`**: o corpo do cliente é **ignorado por construção** (mass assignment impossível — número e status vêm sempre do servidor).
+- Listagem: clamp defensivo de paginação — `size` default `20`, **máximo `100`** (mínimo `1`), `page` nunca negativo; o `sort` enviado pelo cliente é **ignorado** (ordenação fixa `versionNumber DESC`), igual ao CRUD de workflows.
+- `409` no publish quando a versão já está `ACTIVE`, com mensagem fixa `"Workflow version already published"`.
+
+### Decisões de design
+
+- **Ciclo de vida `DRAFT → ACTIVE`** no enum existente `WorkflowVersionStatus {DRAFT, ACTIVE, ARCHIVED}` — `ACTIVE` é o estado “publicado”; **nenhum enum novo** foi adicionado (`ARCHIVED` fica reservado para prompts futuros).
+- **Única transição exposta é `publish`**: não existe endpoint de edição nem `DELETE` de versão (PUT/PATCH também ausentes) — o **histórico é preservado**.
+- **Múltiplos `DRAFT` por workflow são permitidos** e **não há restrição de “único `ACTIVE`”** — vigência/arquivamento ficam para prompts futuros.
+- **Concorrência de numeração:** lock pessimista (`SELECT ... FOR UPDATE`) no workflow durante a criação + constraint `UNIQUE (workflow_id, version_number)` como defesa final; violação responde `409`.
+- **Publicação de versão não altera `Workflow.status`:** a entidade `Workflow` permanece como estava (`DRAFT`/etc.) — `status` transiciona apenas na **versão**.
+- **Ownership em cadeia** sempre via `CurrentUser`; nós/conexões e execution engine **não** fazem parte desta etapa — execuções (futuras) referenciarão `workflow_version_id`.
+
+Validação: **102 testes aprovados** (76 do baseline + 26 novos do Prompt 8 — 20 de integração + 6 IDOR; 0 failures, 0 errors, 0 skipped).
+
+---
+
 ## O que NÃO está implementado (ainda)
 
 - ~~Entidades Java/JPA de domínio e repositories~~ — **IMPLEMENTADOS** (Prompt 4: 8 entidades + 8 repositories)
-- ~~Services, DTOs e controllers de domínio~~ — **IMPLEMENTADOS para workflows** (Prompt 7: `WorkflowService`, DTOs, `WorkflowController`); **API de credenciais e demais recursos** continuam sem service/controller
+- ~~Services, DTOs e controllers de domínio~~ — **IMPLEMENTADOS para workflows** (Prompt 7: `WorkflowService`, DTOs, `WorkflowController`; Prompt 8: `WorkflowVersionService`, DTO `WorkflowVersionResponse`, `WorkflowVersionController`); **API de credenciais e demais recursos** continuam sem service/controller
 - Criptografia de credenciais (`secret`)
 - ~~Autenticação / JWT~~ — **IMPLEMENTADA** (Prompt 5: Bearer JWT stateless + BCrypt, endpoints `/api/auth/*` — ver seção “Autenticação”); ~~autorização de ownership~~ — **IMPLEMENTADA** (Prompt 6: `CurrentUser` + queries ownership-aware + política 401/403/404 — ver seção “Autorização”); **RBAC (roles)** continua **não implementado**
 - Telas de login/registro no frontend (a API de auth existe; o frontend ainda não a consome)
 - Mensageria funcional (producers/consumers no código da aplicação — RabbitMQ é só infraestrutura)
 - Editor visual de workflows / XYFlow
-- Conteúdo do workflow: modelação de nós/edges e versões (`WorkflowVersion`) — o CRUD (Prompt 7) gerencia só `name`/`description`/`status`
-- Draft/publish de workflow (o `status` nasce `DRAFT` e não transiciona nesta etapa)
+- Conteúdo do workflow: modelação de nós/edges (`nodes`/`connections`) — o CRUD (Prompt 7) gerencia só `name`/`description`/`status` e a API de versões (Prompt 8) só `versionNumber`/`status`
+- Edição/arquivamento de versões (a API do Prompt 8 publica `DRAFT → ACTIVE`; não há PUT/PATCH/DELETE de versão, regra de “único `ACTIVE`” nem transição para `ARCHIVED`) e `Workflow.status` continua fixo (a publicação de versão não o altera)
 - Execution Engine e Worker
 - Webhooks
 - CI/CD / deploy / Kubernetes (a infra local Docker Compose existe; pipeline e publicação, não)
