@@ -1,26 +1,113 @@
 @import "tailwindcss";
 
+/*
+ * FlowForge — tokens de identidade visual
+ *
+ * Tema escuro FIXO (sem `prefers-color-scheme`): a interface é uma plataforma
+ * técnica de automação visual de workflows e precisa transmitir fluxo,
+ * terminal e precisão — não um tema genérico claro/escuro alternável.
+ *
+ * Legenda de contraste (WCAG 2.1, calculada sobre estes valores reais):
+ *   accent #00d4aa sobre background #08080c ......... 10.47:1 (AAA)
+ *   texto #08080c sobre botão accent #00d4aa ......... 10.47:1 (AAA)
+ *   text-primary #e8e8f0 sobre background ............ 16.41:1 (AAA)
+ *   text-secondary #9898b0 sobre background .......... 7.10:1 (AAA)
+ *   text-muted #82829c sobre surface-raised .......... 4.62:1 (AA)
+ *
+ * Ajuste documentado: `--text-muted` foi `#5a5a72` (2.99:1 sobre background,
+ * reprovado em AA) e passou para `#82829c`, que mantém a mesma temperatura
+ * acinzentada e atinge AA em todas as superfícies:
+ *   5.35:1 (background) / 5.03:1 (surface) / 4.62:1 (surface-raised).
+ *
+ * `--disabled` (#3a3a4a) fica abaixo de 4.5:1 de propósito: componentes
+ * desabilitados são isentos pelo item 1.4.3 da WCAG ("texto incidental").
+ * `--border` é decorativo (não identifica estado de componente) e também
+ * é isento pelo item 1.4.11.
+ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* superfícies */
+  --background: #08080c;
+  --surface: #111118;
+  --surface-raised: #1a1a24;
+  --border: #2a2a3a;
+
+  /* texto */
+  --text-primary: #e8e8f0;
+  --text-secondary: #9898b0;
+  --text-muted: #82829c;
+
+  /* marca / estados */
+  --accent: #00d4aa;
+  --accent-hover: #00eabb;
+  --accent-dim: rgba(0, 212, 170, 0.14);
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --error: #ef4444;
+  --focus: rgba(0, 212, 170, 0.55);
+  --disabled: #3a3a4a;
 }
 
+/*
+ * Tailwind 4: `@theme inline` expõe os tokens acima como utilitários.
+ * Como os valores são `var(...)`, a opção `inline` faz o utilitário
+ * referenciar a variável resolvida diretamente.
+ *
+ * Nomenclatura dos utilitários (usada de forma consistente em todo o frontend):
+ *   --background        -> bg-background
+ *   --surface           -> bg-surface
+ *   --surface-raised    -> bg-surface-raised
+ *   --border            -> border-border
+ *   --text-primary      -> text-foreground          (nome adotado: "foreground")
+ *   --text-secondary    -> text-foreground-secondary
+ *   --text-muted        -> text-foreground-muted
+ *   --accent            -> bg-accent / text-accent / border-accent
+ *   --accent-hover      -> bg-accent-hover
+ *   --accent-dim        -> bg-accent-dim
+ *   --success/warning/error -> text-success / text-warning / text-error
+ *   --focus             -> outline/ ring (regra global abaixo)
+ *   --disabled          -> bg-disabled / text-disabled
+ */
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-border: var(--border);
+
+  --color-foreground: var(--text-primary);
+  --color-foreground-secondary: var(--text-secondary);
+  --color-foreground-muted: var(--text-muted);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-dim: var(--accent-dim);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-focus: var(--focus);
+  --color-disabled: var(--disabled);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html,
+  body {
+    min-height: 100%;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    background-color: var(--background);
+    color: var(--text-primary);
+    /* A família já vem das fontes Geist do next/font (variáveis no <html>). */
+    font-family: var(--font-sans);
+  }
+
+  /* Indicador de foco visível e consistente em todo o app (AA: 3.69:1 sobre o fundo). */
+  *:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
 }
