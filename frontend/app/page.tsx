@@ -20,13 +20,11 @@ const HIGHLIGHTS = [
     icon: Terminal,
     title: "Base Next.js 16",
     description:
-      "App Router com Server Components por padrão, Tailwind 4 e ESLint 9 — prontos para conectar o backend sem retrabalho.",
+      "App Router com Server Components por padrão, Tailwind 4 e ESLint 9 — mais cliente de API e autenticação já conectados ao backend.",
   },
 ] as const;
 
 const NEXT_STEPS = [
-  "Conexão com a API do backend",
-  "Autenticação e áreas privadas",
   "Editor visual de workflows",
   "Histórico e logs de execuções",
 ];
@@ -60,8 +58,11 @@ export default function HomePage() {
             >
               Workflows
             </Link>
-            <Link href="/dashboard" className={buttonVariants("secondary")}>
-              Abrir o app
+            <Link href="/login" className={buttonVariants("secondary")}>
+              Entrar
+            </Link>
+            <Link href="/register" className={buttonVariants()}>
+              Criar conta
             </Link>
           </nav>
         </div>
@@ -78,8 +79,8 @@ export default function HomePage() {
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-foreground-secondary">
             O FlowForge reúne a criação de fluxos, a execução e o monitoramento em uma
-            interface escura e direta. Esta é a base visual da plataforma, pronta para
-            ser conectada ao backend.
+            interface escura e direta. O cadastro e o login já falam com a API do backend
+            e protegem as áreas internas.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -129,9 +130,10 @@ export default function HomePage() {
                   Próximas etapas
                 </h2>
                 <p className="mt-3 max-w-prose text-sm leading-6 text-foreground-secondary">
-                  Nesta fase apenas a interface existe. As páginas internas do app estão
-                  com o espaço reservado, sem dados de exemplo, e serão conectadas aos
-                  serviços reais nas etapas seguintes.
+                  A identidade, o app shell, a camada de API e a autenticação já estão
+                  conectados. O dashboard e o CRUD de workflows buscam dados reais da
+                  API; o editor visual e o histórico de execuções seguem como próximas
+                  etapas.
                 </p>
               </div>
               <ul className="flex flex-col gap-3">
@@ -153,7 +155,7 @@ export default function HomePage() {
       <footer className="border-t border-border">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-foreground-muted md:flex-row md:items-center md:justify-between md:px-6">
           <p>FlowForge — automação visual de workflows.</p>
-          <p>Fase de fundação: interface-base sem conexão com backend.</p>
+          <p>Base conectada à API: identidade visual, app shell, autenticação, workflows e dashboard.</p>
         </div>
       </footer>
     </div>

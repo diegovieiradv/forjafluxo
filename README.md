@@ -2,7 +2,7 @@
 
 **FlowForge** é uma plataforma de automação visual de workflows — concebida para permitir que usuários desenhem, configurem e executem fluxos de trabalho de forma visual (arrastar-e-soltar), conectando passos de automação em um canvas.
 
-> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5) + autorização/ownership (Prompt 6) + CRUD de workflows (Prompt 7) + versionamento de workflows (Prompt 8) + **frontend base / App Shell (Prompt 9).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check, autenticação: register/login/me, a API REST de workflows `/api/workflows` e a API de versões `/api/workflows/{workflowId}/versions`), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt**. A autorização de ownership (Prompt 6) introduz `CurrentUser` (leitura centralizada do usuário autenticado), queries ownership-aware (`findByIdAndUser_Id`/`existsByIdAndUser_Id`) e a política **401/403/404 anti-enumeração** — ver seção “Autorização”. O **CRUD de workflows** (Prompt 7) expõe `POST/GET/PUT/DELETE /api/workflows` com paginação, payload validado e a mesma política de ownership — ver seção “API de workflows”. O **versionamento de workflows** (Prompt 8) expõe criação/listagem/leitura/publicação de versões em `/api/workflows/{workflowId}/versions` (`DRAFT → ACTIVE`) — ver seção “API de workflow versions”. O **frontend base** (Prompt 9) implementa o **App Shell responsivo** (Sidebar drawer mobile, ícones tablet, labels desktop), **identidade visual com tokens centralizados** (tema escuro fixo, contraste WCAG AA verificado), **Topbar**, **componentes UI fundamentais** (Button, Card, Badge, EmptyState, PageHeader), **Server Components por padrão** com Client Components mínimos, 6 rotas (landing + 5 áreas internas com placeholders honestos). **102 testes backend aprovados** (0 failures, 0 errors, 0 skipped). Build de produção, lint e TypeScript exit 0. Validação visual (Desktop/Tablet/Mobile) via Playwright: 12/12 passados. Ainda **não existem** RBAC (roles), editor visual, execution engine, mensageria funcional nem telas de login no frontend.
+> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5) + autorização/ownership (Prompt 6) + CRUD de workflows (Prompt 7) + versionamento de workflows (Prompt 8) + **frontend base / App Shell (Prompt 9)** + **frontend conectado à API: autenticação, CRUD de workflows e dashboard (Prompt 10).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check, autenticação: register/login/me, a API REST de workflows `/api/workflows` e a API de versões `/api/workflows/{workflowId}/versions`), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt**. A autorização de ownership (Prompt 6) introduz `CurrentUser` (leitura centralizada do usuário autenticado), queries ownership-aware (`findByIdAndUser_Id`/`existsByIdAndUser_Id`) e a política **401/403/404 anti-enumeração** — ver seção “Autorização”. O **CRUD de workflows** (Prompt 7) expõe `POST/GET/PUT/DELETE /api/workflows` com paginação, payload validado e a mesma política de ownership — ver seção “API de workflows”. O **versionamento de workflows** (Prompt 8) expõe criação/listagem/leitura/publicação de versões em `/api/workflows/{workflowId}/versions` (`DRAFT → ACTIVE`) — ver seção “API de workflow versions”. O **frontend base** (Prompt 9) implementa o **App Shell responsivo** (Sidebar drawer mobile, ícones tablet, labels desktop), **identidade visual com tokens centralizados** (tema escuro fixo, contraste WCAG AA verificado), **Topbar** com menu do usuário, **componentes UI fundamentais** (Button, Card, Badge, EmptyState, PageHeader, Dialog), **Server Components por padrão** com Client Components mínimos, **autenticação conectada** (`/login`, `/register`, sessão via `GET /api/auth/me`, token em `sessionStorage`, grupo `(app)` protegido por `RouteGuard`), **CRUD de workflows conectado** (lista paginada, criação, detalhe, edição e exclusão com 404/409 tratados), **dashboard com dados reais** (total via `totalElements` + workflows recentes, sem métricas inventadas) e **9 rotas** (landing, login, registro, 5 áreas internas e detalhe de workflow). **37 testes frontend (Vitest)** + **102 testes backend aprovados** (0 failures, 0 errors, 0 skipped). Build de produção, lint e TypeScript exit 0. Validação visual do App Shell (Desktop/Tablet/Mobile) via Playwright: 12/12 passados. Ainda **não existem** RBAC (roles), editor visual, histórico de execuções, execution engine, mensageria funcional nem gestão de credenciais (a rota `/credentials` é placeholder estrutural, sem consumo de API).
 
 ---
 
@@ -25,7 +25,7 @@ A visão de longo prazo é um **monólito modular** com frontend e backend separ
 
 | Camada | Planejado | Implementado HOJE |
 |---|---|---|
-| Frontend | Next.js + React + TypeScript + Tailwind, editor visual (XYFlow) | Next.js 16 + React 19 + TS + Tailwind 4, **App Shell responsivo (Sidebar + Topbar), 6 rotas, tokens de identidade visual, componentes UI base** — `docs/frontend.md` |
+| Frontend | Next.js + React + TypeScript + Tailwind, editor visual (XYFlow) | Next.js 16 + React 19 + TS + Tailwind 4, **App Shell responsivo (Sidebar + Topbar), 9 rotas, tokens de identidade visual, componentes UI base, autenticação (`/login`/`/register`), CRUD de workflows e dashboard conectados à API** (editor visual, ainda não) — `docs/frontend.md` |
 | Backend | Java 21 + Spring Boot, modular | Java 21 + Spring Boot; endpoints `GET /api/health`, `/api/auth/*`, CRUD `/api/workflows` (Prompt 7) e versões `/api/workflows/{workflowId}/versions` (Prompt 8) |
 | Banco de dados | PostgreSQL (+ Flyway) | Spring Data JPA + driver PostgreSQL + Flyway; migrations `V1__create_initial_schema.sql` (8 tabelas) + `V2__add_password_hash_to_users.sql` (`password_hash`); **8 entidades JPA + 8 repositories** no domínio (Prompt 4) |
 | Mensageria | RabbitMQ | **infra local existe** (RabbitMQ 4 via Docker); aplicação **não conectada**; producers/consumers não implementados |
@@ -68,6 +68,11 @@ Baseado nas versões reais deste ambiente:
 
 ### Frontend
 
+> **Pré-requisito:** copie `frontend/.env.example` para `frontend/.env.local` e defina
+> `NEXT_PUBLIC_API_URL` (obrigatória, **sem default** — normalmente `http://localhost:8080`).
+> Sem ela a aplicação falha com erro explícito ao iniciar: URL errada é bug de
+> configuração, não algo a silenciar.
+
 ```powershell
 cd frontend
 npm install
@@ -80,6 +85,12 @@ Build e checagens:
 npm run build
 npm run lint
 npx tsc --noEmit
+```
+
+Testes unitários (Vitest — nenhum acesso real à rede):
+
+```powershell
+npm test
 ```
 
 ### Backend
@@ -385,7 +396,8 @@ Validação: **102 testes aprovados** (76 do baseline + 26 novos do Prompt 8 —
 - ~~Services, DTOs e controllers de domínio~~ — **IMPLEMENTADOS para workflows** (Prompt 7: `WorkflowService`, DTOs, `WorkflowController`; Prompt 8: `WorkflowVersionService`, DTO `WorkflowVersionResponse`, `WorkflowVersionController`); **API de credenciais e demais recursos** continuam sem service/controller
 - Criptografia de credenciais (`secret`)
 - ~~Autenticação / JWT~~ — **IMPLEMENTADA** (Prompt 5: Bearer JWT stateless + BCrypt, endpoints `/api/auth/*` — ver seção “Autenticação”); ~~autorização de ownership~~ — **IMPLEMENTADA** (Prompt 6: `CurrentUser` + queries ownership-aware + política 401/403/404 — ver seção “Autorização”); **RBAC (roles)** continua **não implementado**
-- Telas de login/registro no frontend (a API de auth existe; o frontend ainda não a consome)
+- ~~Telas de login/registro no frontend~~ — **IMPLEMENTADAS** (Prompt 10: `/login`, `/register`, sessão via `GET /api/auth/me`, token em `sessionStorage`, grupo `(app)` protegido por `RouteGuard`; CRUD de workflows e dashboard também conectados — ver `docs/frontend.md`)
+- Gestão de credenciais, histórico de execuções e configurações na UI — as rotas existem como **placeholders estruturais** (`EmptyState`, sem chamada de API); o backend também ainda não expõe endpoints de credenciais nem de execuções
 - Mensageria funcional (producers/consumers no código da aplicação — RabbitMQ é só infraestrutura)
 - Editor visual de workflows / XYFlow
 - Conteúdo do workflow: modelação de nós/edges (`nodes`/`connections`) — o CRUD (Prompt 7) gerencia só `name`/`description`/`status` e a API de versões (Prompt 8) só `versionNumber`/`status`

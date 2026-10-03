@@ -1,24 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FlowForge — Frontend
 
-## Getting Started
+Frontend do **FlowForge** em [Next.js](https://nextjs.org) (App Router, React, TypeScript, Tailwind CSS).
 
-First, run the development server:
+A documentação detalhada (identidade visual, App Shell, autenticação, API client, CRUD de
+workflows, dashboard, limitações e dívidas) está em [`../docs/frontend.md`](../docs/frontend.md).
+
+## Setup
+
+Copie o template de ambiente e ajuste o endpoint da API:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`NEXT_PUBLIC_API_URL` é **obrigatória e não tem default** (ex.: `http://localhost:8080`).
+Sem ela a aplicação falha com erro explícito — URL errada é bug de configuração.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+npm run dev        # http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
+
+| Script | Comando | Descrição |
+|---|---|---|
+| Desenvolvimento | `npm run dev` | Servidor de desenvolvimento |
+| Build de produção | `npm run build` | `next build` |
+| Start | `npm start` | Sobe o build de produção |
+| Lint | `npm run lint` | `eslint` |
+| Type-check | `npx tsc --noEmit` | Checagem de tipos sem emitir arquivos |
+| Testes | `npm test` | `vitest run` |
+
+## Testes
+
+Testes unitários com **Vitest** (`vitest.config.mts`):
+
+- `environment: "node"`, alias `@/*` igual ao `tsconfig.json`
+- `NEXT_PUBLIC_API_URL` injetada nos testes — **nenhuma chamada real de rede**
+- Escopo: `lib/**/*.test.ts` (`client`, `errors`, `token`, `date`)
+
+```bash
+npm test         # roda uma vez (CI)
+npx vitest       # modo watch, localmente
+```
 
 ## Learn More
 

@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
+import { RouteGuard } from "@/components/auth/route-guard";
 import { ShellProvider } from "@/components/app/shell-provider";
 import { Sidebar } from "@/components/app/sidebar";
 import { Topbar } from "@/components/app/topbar";
 
 /**
  * Layout do shell das cinco áreas (/dashboard, /workflows, /executions,
- * /credentials, /settings). Server Component por padrão: só `MenuToggle`,
- * `Sidebar` e o provider são client components.
+ * /credentials, /settings). Server Component por padrão: só o `RouteGuard`,
+ * `MenuToggle`, `Sidebar` e os providers são client components.
  */
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
@@ -25,7 +26,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <Topbar />
           <main id="conteudo" className="flex-1">
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8 lg:px-8">
-              {children}
+              {/* Conteúdo privado: só renderiza após `authenticated`. */}
+              <RouteGuard>{children}</RouteGuard>
             </div>
           </main>
         </div>
