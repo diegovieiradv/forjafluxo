@@ -1,0 +1,23 @@
+/*
+ * Ajustes mínimos do canvas XYFlow para a identidade visual do FlowForge.
+ *
+ * Escopo: apenas `.react-flow.dark`, a classe que `colorMode="dark"` adiciona ao
+ * wrapper do React Flow. Todo o `style.css` da lib também é `.react-flow*`,
+ * então nada aqui vaza para o restante da aplicação.
+ *
+ * Importar DEPOIS de `@xyflow/react/dist/style.css` (as duas folhas entram no
+ * mesmo módulo da rota): a especificidade é igual, logo a ordem decide. Os
+ * valores abaixo são os tokens do tema definidos em `app/globals.css`.
+ */
+.react-flow.dark {
+  /* Fundo do canvas igual ao da aplicação (em vez do #141414 da lib). */
+  --xy-background-color-default: var(--background);
+
+  /* Pontilhado discreto na cor de borda do tema (em vez do #555 da lib). */
+  --xy-background-pattern-dots-color-default: var(--border);
+
+  /* Controles com a superfície/borda dos demais painéis do app. */
+  --xy-controls-button-background-color-default: var(--surface);
+  --xy-controls-button-background-color-hover-default: var(--surface-raised);
+  --xy-controls-button-border-color-default: var(--border);
+}

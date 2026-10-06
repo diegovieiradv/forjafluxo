@@ -57,11 +57,26 @@
 
 ## Estado da série de prompts
 
+- **Prompt 11 (Visual Editor Base) concluído — alterações no working tree, aguardando commit.**
+  - Dependência `@xyflow/react` `^12.12.0` adicionada ao frontend.
+  - Rota criada: `/workflows/[id]/editor`.
+  - Componentes do editor (`frontend/components/editor/`): canvas, header, workspace, node library placeholder e CSS (`editor-canvas.tsx`, `editor-header.tsx`, `editor-workspace.tsx`, `node-library.tsx`, `editor-flow.css`).
+  - `ReactFlowProvider` escopado somente no editor (não global).
+  - `nodes = []` e `edges = []` **intencionalmente vazios** — nenhuma aresta/nó funcional nesta etapa.
+  - `Controls` e `Background` presentes no canvas.
+  - Node Library placeholder: drawer em telas `< lg`, coluna estática em telas `>= lg`.
+  - Ação "Abrir editor" adicionada na página de detalhe do workflow.
+  - Reorganização do route group `(pages)` para permitir largura total ao editor: container `max-w-6xl` migrou do layout raiz do app para `frontend/app/(app)/(pages)/layout.tsx`.
+  - Validações Gate 1 e finais: lint OK, tsc OK, 37 testes frontend (Vitest) OK, build OK; regressão de backend 102/102 testes OK.
+  - Validação visual iniciada mas não concluída dentro do timebox — tratada como **limitação não bloqueante** (escopo estrutural verificado, sem regressão detectada).
+  - Documentação atualizada: `docs/frontend.md`, `frontend/README.md`, `README.md`.
+  - Re-review: APROVADO COM CORREÇÕES (4 MINOR), correções aplicadas e re-review das correções APROVADO — foco no fechamento da Node Library, z-index, export named e title na descrição.
+  - **Seguem NÃO implementados** (escopo dos prompts 12+): nós funcionais, conexões/edges, configuração, persistência, validação e engine.
 - **Prompt 10 (auth frontend + CRUD de workflows + dashboard real) concluído e validado.**
   - Validações do frontend confirmadas nesta gravação: 37/37 testes Vitest passando; lint/tsc/build reportados OK.
   - Backend reportado: 102 testes passando, 0 falhas.
-- Observação de Git ao gravar esta memória: as alterações do Prompt 10 estavam **ainda no working tree, não commitadas** (último commit: `feat: establish frontend application shell`). Verificar `git status` antes de assumir qualquer estado de commit.
-- **Escopo conscientemente NÃO implementado até aqui**: editor visual (nodes/conexões), engine de execução, execuções/credentials/settings funcionais (apenas placeholders honestos), UI de versions, webhooks.
+- Observação de Git ao atualizar esta memória (verificada com `git status`/`git log`): Prompt 10 commitado (`a7d57f9 feat: add frontend authentication and workflow management`); as alterações do **Prompt 11 estavam ainda no working tree, não commitadas**. Verificar `git status` antes de assumir qualquer estado de commit.
+- **Escopo conscientemente NÃO implementado até aqui**: base do editor visual entregue no Prompt 11 (canvas estrutural vazio, sem nodes/conexões funcionais), engine de execução, execuções/credentials/settings funcionais (apenas placeholders honestos), UI de versions, webhooks.
 
 ## Dívidas técnicas conscientes
 

@@ -3,7 +3,8 @@
 Frontend do **FlowForge** em [Next.js](https://nextjs.org) (App Router, React, TypeScript, Tailwind CSS).
 
 A documentação detalhada (identidade visual, App Shell, autenticação, API client, CRUD de
-workflows, dashboard, limitações e dívidas) está em [`../docs/frontend.md`](../docs/frontend.md).
+workflows, dashboard, **base do editor visual**, limitações e dívidas) está em
+[`../docs/frontend.md`](../docs/frontend.md).
 
 ## Setup
 
@@ -44,6 +45,21 @@ Testes unitários com **Vitest** (`vitest.config.mts`):
 npm test         # roda uma vez (CI)
 npx vitest       # modo watch, localmente
 ```
+
+## Editor visual (Prompt 11)
+
+Rota `/workflows/[id]/editor`, aberta pela ação **Abrir editor** em `/workflows/[id]`:
+
+- canvas **XYFlow vazio** (`nodes = []`, `edges = []`) com `Controls`, `Background`
+  (dots) e rótulos de acessibilidade em PT-BR;
+- `Node Library` placeholder — drawer abaixo de `lg` (Escape, backdrop, foco de volta
+  ao toggle) e coluna estática em `≥ lg`;
+- cabeçalho próprio (voltar + toggle da biblioteca) e estados de loading / erro /
+  404 uniforme;
+- workspace montado só no browser via `dynamic(..., { ssr: false })`.
+
+**Ainda não existem** (próximos prompts): nós, edges, conexões, configuração de nós,
+persistência do grafo, validação e engine de execução.
 
 ## Learn More
 

@@ -1,7 +1,8 @@
 # Frontend Architecture — FlowForge
 
-Documentação da interface base (**Prompt 9/26**) e da integração com a API —
-autenticação, CRUD de workflows e dashboard com dados reais (**Prompt 10/26**).
+Documentação da interface base (**Prompt 9/26**), da integração com a API —
+autenticação, CRUD de workflows e dashboard com dados reais (**Prompt 10/26**) —
+e da **base do editor visual** (**Prompt 11/26**).
 
 ## Visão Geral
 
@@ -11,6 +12,7 @@ autenticação, CRUD de workflows e dashboard com dados reais (**Prompt 10/26**)
 - **TypeScript**: 5.9.3
 - **Lint**: ESLint 9 + eslint-config-next 16.3.5
 - **Ícones**: lucide-react 1.48.0
+- **Canvas do editor**: @xyflow/react ^12.12 (React Flow)
 
 ## Identidade Visual (Tokens)
 
@@ -70,7 +72,7 @@ Estrutura de layout em `app/(app)/layout.tsx`:
     <div class="flex min-w-0 flex-1 flex-col">
       <Topbar />
       <main id="conteudo" class="flex-1">
-        <Container>{children}</Container>
+        <RouteGuard>{children}</RouteGuard>
       </main>
     </div>
   </div>
@@ -82,6 +84,11 @@ Estrutura de layout em `app/(app)/layout.tsx`:
 - Client Components do shell: `Sidebar`, `MenuToggle`, `ShellProvider` e `RouteGuard`
 - `ShellProvider` compartilha estado do drawer mobile via Context
 - `RouteGuard` (client) trava o conteúdo privado até `status === "authenticated"`
+- O **container de largura** (`max-w-6xl`) não mora mais neste layout: ele ficou em
+  `app/(app)/(pages)/layout.tsx` (route group). Assim o **editor**, que ocupa a
+  largura total, existe como irmão desse grupo dentro de `(app)` e herda shell +
+  `RouteGuard` sem herdar o container. Route groups não aparecem na URL — as rotas
+  continuam exatamente as mesmas.
 
 ## Sidebar (`components/app/sidebar.tsx`)
 
@@ -212,7 +219,7 @@ Telas e sessão conectadas ao backend (`/api/auth/*`). **Nenhuma autenticação 
 
 ## Dashboard (Prompt 10)
 
-`app/(app)/dashboard/page.tsx` — **Client Component com dados reais**:
+`app/(app)/(pages)/dashboard/page.tsx` — **Client Component com dados reais**:
 
 - **Total real** via `totalElements` do payload paginado — **nunca** derivado de
   `content.length` (independe do tamanho da página).
@@ -223,6 +230,30 @@ Telas e sessão conectadas ao backend (`/api/auth/*`). **Nenhuma autenticação 
   por status nem histórico de execuções neste contrato, então **não há** cards de
   métricas. Nenhum número é inventado no front.
 - Mesmos estados da listagem (loading/empty/error/retry) + CTA de criação.
+
+## Editor visual — base (Prompt 11)
+
+Rota `/workflows/[id]/editor`, aberta pela ação **Abrir editor** em
+`/workflows/[id]`. Esta etapa entrega **apenas a fundação**: o canvas existe e o
+workflow é carregado, mas **nenhum nó ou aresta é modelado**.
+
+| Peça | Arquivo | Papel |
+|---|---|---|
+| Rota | `app/(app)/workflows/[id]/editor/page.tsx` | Client: carrega o workflow (`GET /{id}`) com loading/erro/404/retry e monta o workspace via `dynamic(..., { ssr: false })` |
+| `EditorHeader` | `components/editor/editor-header.tsx` | eyebrow "Editor", título/descrição, **Voltar** e toggle da biblioteca (`aria-expanded`/`aria-controls`) |
+| `EditorWorkspace` | `components/editor/editor-workspace.tsx` | biblioteca de nós + canvas lado a lado |
+| `EditorCanvas` | `components/editor/editor-canvas.tsx` | `ReactFlow` com `nodes = []`/`edges = []`, `fitView`, `Background` (dots) e `Controls` (labels PT-BR) |
+| `NodeLibrary` | `components/editor/node-library.tsx` | **placeholder** — drawer `< lg` (Escape, backdrop e foco devolvido ao toggle) e coluna estática de 280px em `≥ lg` |
+
+- **Canvas vazio por design**: `EMPTY_NODES`/`EMPTY_EDGES` são constantes fora do
+  render — um literal `[]` novo a cada render faria o React Flow ressincronizar
+  o store infinitamente. `fitView` é seguro sem nós (`fitViewport` retorna cedo
+  com conjunto vazio).
+- **Sem gráfico persistido**: o editor só lê `name`/`description` do workflow para
+  o cabeçalho; nós, edges, conexões, configuração, validação e engine **não** fazem
+  parte desta etapa (próximos prompts).
+- **Biblioteca honesta**: nenhum nó de exemplo é exibido — o placeholder diz que a
+  paleta de componentes ainda não existe.
 
 ## Server vs Client Components (boundary)
 
@@ -236,13 +267,16 @@ Os **layouts continuam Server Components**; só as telas que chamam a API viram
 | `app/layout.tsx` | Server | Metadata, fontes, monta o `AuthProvider` |
 | `app/page.tsx` | Server | Conteúdo estático, SEO |
 | `app/(app)/layout.tsx` | Server | Composição do shell + `RouteGuard` |
+| `app/(app)/(pages)/layout.tsx` | Server | Container de largura das páginas (o editor fica fora dele) |
 | `app/login`, `app/register` | **Client** | formulário + `useAuth` + redirect |
-| `app/(app)/dashboard/page.tsx` | **Client** | busca autenticada + estado |
-| `app/(app)/workflows/page.tsx` | **Client** | busca paginada + diálogos |
-| `app/(app)/workflows/[id]/page.tsx` | **Client** | busca por id + mutações |
-| `app/(app)/executions`, `/credentials`, `/settings` | Server | `EmptyState` estático (sem chamada) |
+| `app/(app)/(pages)/dashboard/page.tsx` | **Client** | busca autenticada + estado |
+| `app/(app)/(pages)/workflows/page.tsx` | **Client** | busca paginada + diálogos |
+| `app/(app)/(pages)/workflows/[id]/page.tsx` | **Client** | busca por id + mutações |
+| `app/(app)/workflows/[id]/editor/page.tsx` | **Client** | busca por id + workspace montado com `ssr: false` |
+| `app/(app)/(pages)/executions`, `/credentials`, `/settings` | Server | `EmptyState` estático (sem chamada) |
 | `components/auth/*` | **Client** | contexto, efeitos, router |
 | `components/workflows/*` | **Client** | diálogos com submit |
+| `components/editor/*` | **Client** | canvas DOM (React Flow) + drawer da biblioteca |
 | `components/app/shell-provider.tsx` | **Client** | Context + estado drawer |
 | `components/app/sidebar.tsx` | **Client** | `usePathname`, `useEffect`, `ShellContext` |
 | `components/app/menu-toggle.tsx` | **Client** | Interação + `ShellContext` |
@@ -256,7 +290,7 @@ Os **layouts continuam Server Components**; só as telas que chamam a API viram
 ## Credenciais (`/credentials`) — PLACEHOLDER
 
 **Não é funcional.** A rota existe apenas como **placeholder estrutural** para o item
-da Sidebar não cair em 404. `app/(app)/credentials/page.tsx` renderiza um `EmptyState`
+da Sidebar não cair em 404. `app/(app)/(pages)/credentials/page.tsx` renderiza um `EmptyState`
 estático ("Gestão de credenciais em construção") **sem nenhuma chamada de API**,
 sem formulário e sem armazenamento de segredo. A API de credenciais existe no schema
 (tabela `credentials`) mas **não há endpoint no backend** nem consumo no front.
@@ -270,7 +304,8 @@ sem formulário e sem armazenamento de segredo. A API de credenciais existe no s
 | `/register` | Cadastro | **Conectada à API** (não autentica; redireciona para `/login?registered=1`) |
 | `/dashboard` | Visão geral com **dados reais** | **Conectada à API** — total via `totalElements` + recentes |
 | `/workflows` | Lista paginada + criar/editar/excluir | **Conectada à API** (CRUD completo) |
-| `/workflows/[id]` | Detalhe do workflow | **Conectada à API** (404/409 tratados) |
+| `/workflows/[id]` | Detalhe do workflow (ação **Abrir editor**) | **Conectada à API** (404/409 tratados) |
+| `/workflows/[id]/editor` | Editor visual (base) | **Implementada** — canvas XYFlow vazio + `Node Library` placeholder; **sem** nós/edges |
 | `/executions` | Histórico | **Placeholder** — `EmptyState` (backend não expõe API de execuções) |
 | `/credentials` | Gestão de segredos | **Placeholder estrutural** — `EmptyState`, sem chamada de API (ver seção “Credenciais”) |
 | `/settings` | Configurações | **Placeholder** — `EmptyState` |
@@ -279,6 +314,8 @@ sem formulário e sem armazenamento de segredo. A API de credenciais existe no s
 - **Dashboard, Workflows e detalhe não são placeholders**: exibem dados reais da API.
   As rotas ainda sem backend (`/executions`, `/credentials`, `/settings`) exibem
   `EmptyState` honesto — **sem dados simulados**.
+- O **editor** (`/workflows/[id]/editor`) carrega o workflow real, mas o canvas é
+  ainda uma **base vazia** — sem nós, edges ou persistência de grafo.
 
 ## Environment
 
@@ -297,7 +334,12 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 
 ## Limitações Atuais
 
-1. **Sem editor visual** — não há canvas/XYFlow; o CRUD cobre `name`/`description`/`status`
+1. **Editor visual apenas como base** — canvas XYFlow vazio (`nodes = []`,
+   `edges = []`) com `Controls`, `Background` e `Node Library` placeholder; rota
+   `/workflows/[id]/editor` e ação **Abrir editor** no detalhe. Ainda **não
+   existem**: nós, edges, conexões, configuração, persistência do grafo, validação
+   e engine de execução (próximos prompts); o CRUD segue cobrindo apenas
+   `name`/`description`/`status`
 2. **Sem histórico de execuções** — `/executions` é placeholder (o backend ainda não expõe API)
 3. **Sem métricas agregadas no dashboard** — o backend não devolve contagens por status
    nem execuções, então o front **não inventa** números (só `totalElements` + recentes)
@@ -313,8 +355,9 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 4. **Token no browser**: o JWT vive em `sessionStorage` → risco de XSS assumido neste
    escopo (mitigação: nunca expor token em contexto/DOM/log/URL). Alternativas
    (cookie httpOnly via BFF) exigem proxy próprio, fora do escopo da fundação
-5. **`isAbortError` duplicado em 4 lugares** — `lib/api/client.ts`,
-   `dashboard/page.tsx`, `workflows/page.tsx` e `workflows/[id]/page.tsx`
+5. **`isAbortError` duplicado em 5 lugares** — `lib/api/client.ts`,
+   `(pages)/dashboard/page.tsx`, `(pages)/workflows/page.tsx`,
+   `(pages)/workflows/[id]/page.tsx` e `workflows/[id]/editor/page.tsx`
 6. **`AuthField` usado fora do domínio auth** — importado por
    `components/workflows/workflow-form-dialog.tsx`; extrair para um campo genérico
 7. **Aviso pós-cadastro via `window.location.search`** (`/login?registered=1`) —
@@ -322,6 +365,17 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
    de estado fora do router
 
 ## Validações Realizadas
+
+### Prompt 11/26 (base do editor visual)
+
+| Check | Comando | Resultado |
+|-------|---------|-----------|
+| Lint | `npm run lint` | ✅ exit 0 |
+| TypeScript | `npx tsc --noEmit` | ✅ exit 0 |
+| Testes unitários | `npm test` (Vitest) | ✅ 37 testes, 0 falhas |
+| Build | `npm run build` | ✅ exit 0 |
+| Revisão técnica (re-review) | — | ✅ APROVADO (4 correções MINOR aplicadas) |
+| Validação visual (Playwright) | — | ⏳ pendente |
 
 ### Prompt 10/26 (autenticação + CRUD + dashboard)
 

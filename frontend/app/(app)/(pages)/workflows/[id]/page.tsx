@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Pencil, SearchX, Trash2 } from "lucide-react";
+import { ArrowLeft, Blocks, Pencil, SearchX, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -99,6 +99,13 @@ function WorkflowDetailView({ id }: { id: string }) {
             </Link>
             {workflow ? (
               <>
+                <Link
+                  href={`/workflows/${workflow.id}/editor`}
+                  className={buttonVariants("primary", "sm")}
+                >
+                  <Blocks aria-hidden="true" className="h-4 w-4" />
+                  Abrir editor
+                </Link>
                 <Button
                   variant="ghost"
                   size="sm"
