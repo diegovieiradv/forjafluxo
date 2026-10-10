@@ -3,8 +3,8 @@
 Frontend do **FlowForge** em [Next.js](https://nextjs.org) (App Router, React, TypeScript, Tailwind CSS).
 
 A documentação detalhada (identidade visual, App Shell, autenticação, API client, CRUD de
-workflows, dashboard, **editor visual — nodes e conexões**, limitações e dívidas) está em
-[`../docs/frontend.md`](../docs/frontend.md).
+workflows, dashboard, **editor visual — nodes, conexões e painel de configuração**,
+limitações e dívidas) está em [`../docs/frontend.md`](../docs/frontend.md).
 
 ## Setup
 
@@ -40,15 +40,17 @@ Testes unitários com **Vitest** (`vitest.config.mts`):
 - `environment: "node"`, alias `@/*` igual ao `tsconfig.json`
 - `NEXT_PUBLIC_API_URL` injetada nos testes — **nenhuma chamada real de rede**
 - Escopo: `lib/**/*.test.ts` (`client`, `errors`, `token`, `date`) +
-  `components/editor/flow-rules.test.ts` (regras de nodes/conexões do editor)
-- Total: **64 testes** (37 anteriores + 27 do Prompt 12)
+  `components/editor/flow-rules.test.ts` (regras de nodes/conexões) +
+  `components/editor/flow-rules-config.test.ts` (configuração e validação local
+  dos nodes)
+- Total: **97 testes** (37 anteriores + 27 do Prompt 12 + 33 do Prompt 13)
 
 ```bash
 npm test         # roda uma vez (CI)
 npx vitest       # modo watch, localmente
 ```
 
-## Editor visual (Prompt 11 + 12)
+## Editor visual (Prompt 11 + 12 + 13)
 
 Rota `/workflows/[id]/editor`, aberta pela ação **Abrir editor** em `/workflows/[id]`:
 
@@ -61,15 +63,21 @@ Rota `/workflows/[id]/editor`, aberta pela ação **Abrir editor** em `/workflow
   tecla `Delete`, com foco devolvido ao canvas e anúncio via `aria-live`;
 - biblioteca: drawer abaixo de `lg` (Escape, backdrop, foco de volta ao toggle)
   e coluna estática em `≥ lg`;
-- cabeçalho próprio (voltar + toggle da biblioteca) e estados de loading / erro /
-  404 uniforme;
+- **painel de configuração** ("Configuração do nó", Prompt 13): coluna estática
+  à direita em `≥ lg` e drawer **exclusivo** com o da biblioteca abaixo de `lg`;
+  formulário por tipo (Manual: nome/descrição; Webhook: + método; HTTP: URL,
+  método, headers chave/valor e timeout; Condição: campo, operador PT-BR e
+  valor) com **validação local por campo** no blur — **em memória**, sem botão
+  de salvar;
+- cabeçalho próprio (voltar + toggles da biblioteca e do painel) e estados de
+  loading / erro / 404 uniforme;
 - workspace montado só no browser via `dynamic(..., { ssr: false })`.
 
 **Sem persistência**: o estado vive **apenas em memória** (`useNodesState`/
-`useEdgesState`) — ao recarregar a página o canvas volta vazio e o aviso
-"Alterações nesta etapa não são salvas." permanece visível. **Ainda não existem**
-(próximos prompts): configuração de nós, persistência do grafo, validação
-completa e engine de execução.
+`useEdgesState`) — ao recarregar a página o canvas e as configurações voltam
+vazios e o aviso "Alterações nesta etapa não são salvas." permanece visível.
+**Ainda não existem** (próximos prompts): persistência do grafo, validação
+completa do workflow, engine de execução e publicação/ativação.
 
 ## Learn More
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Blocks } from "lucide-react";
+import { ArrowLeft, Blocks, SlidersHorizontal } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 interface EditorHeaderProps {
@@ -12,6 +12,10 @@ interface EditorHeaderProps {
   showLibraryToggle: boolean;
   libraryOpen: boolean;
   onToggleLibrary: () => void;
+  /** Toggle do painel de configuração do nó (mesmo recorte do toggle da biblioteca). */
+  showPropertiesToggle: boolean;
+  propertiesOpen: boolean;
+  onToggleProperties: () => void;
 }
 
 /**
@@ -27,6 +31,9 @@ export function EditorHeader({
   showLibraryToggle,
   libraryOpen,
   onToggleLibrary,
+  showPropertiesToggle,
+  propertiesOpen,
+  onToggleProperties,
 }: EditorHeaderProps) {
   return (
     <header className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -55,6 +62,21 @@ export function EditorHeader({
           >
             <Blocks aria-hidden="true" className="h-4 w-4" />
             Biblioteca
+          </Button>
+        ) : null}
+        {showPropertiesToggle ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            id="node-properties-toggle"
+            aria-expanded={propertiesOpen}
+            aria-controls="node-properties"
+            aria-label="Configuração do nó"
+            onClick={onToggleProperties}
+            className="lg:hidden"
+          >
+            <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
+            Configuração
           </Button>
         ) : null}
       </div>

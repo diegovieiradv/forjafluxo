@@ -2,11 +2,11 @@ import type { Edge, Node } from "@xyflow/react";
 import { ArrowLeftRight, GitBranch, Globe, Play, type LucideIcon } from "lucide-react";
 
 /**
- * Catálogo VISUAL dos nós do editor.
+ * Tipos dos nós do editor: catálogo visual (bloco do canvas) + forma dos dados
+ * de CONFIGURAÇÃO de cada tipo.
  *
- * Esta etapa modela apenas o bloco que aparece no canvas: tipo estável, rótulo,
- * descrição, categoria, ícone e quais handles o tipo expõe. Configuração,
- * credenciais e persistência ficaram fora de escopo de propósito.
+ * A configuração vive apenas em memória nesta etapa: credenciais e
+ * persistência continuam fora de escopo de propósito.
  */
 
 /**
@@ -25,8 +25,97 @@ export type FlowNodeCategory = "trigger" | "action" | "logic";
 export const HANDLE_IN = "in";
 export const HANDLE_OUT = "out";
 
-/** Dados do nó: por ora somente o rótulo exibido no card e na biblioteca. */
-export type FlowNodeData = { label: string };
+/* -------------------------------------------------------------------------- */
+/*  Configuração dos nós                                                      */
+/* -------------------------------------------------------------------------- */
+
+/** Tamanho máximo de um texto curto (nome exibido do nó). */
+export const MAX_FIELD_LENGTH = 200;
+
+/** Tamanho máximo de um texto longo (descrição). */
+export const MAX_VALUE_LENGTH = 500;
+
+/** Máximo de cabeçalhos em uma requisição HTTP. */
+export const MAX_HEADER_COUNT = 50;
+
+/** Timeout padrão de uma requisição HTTP, em milissegundos. */
+export const DEFAULT_TIMEOUT_MS = 30_000;
+
+/** Timeout máximo aceito, em milissegundos (5 minutos). */
+export const MAX_TIMEOUT_MS = 300_000;
+
+/** Métodos HTTP aceitos nas configurações que chamam uma URL. */
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** Lista na ordem de exibição dos selects de método HTTP. */
+export const HTTP_METHODS: readonly HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+/** Operadores de comparação do nó Condição. */
+export type ConditionOperator =
+  | "equals"
+  | "not_equals"
+  | "contains"
+  | "greater_than"
+  | "less_than";
+
+/** Lista na ordem de exibição do select de operador. */
+export const CONDITION_OPERATORS: readonly ConditionOperator[] = [
+  "equals",
+  "not_equals",
+  "contains",
+  "greater_than",
+  "less_than",
+];
+
+/** Par chave/valor de um cabeçalho HTTP customizado. */
+export type HeaderPair = { key: string; value: string };
+
+/*
+ * Os membros do union são `type` aliases (e não `interface`): só aliases de
+ * objeto recebem implicit index signature, que é o que permite `FlowNodeData`
+ * satisfazer a constraint `Record<string, unknown>` de `Node` do XYFlow.
+ */
+export type ManualTriggerConfig = {
+  type: "manualTrigger";
+  label: string;
+  description?: string;
+};
+
+export type WebhookTriggerConfig = {
+  type: "webhookTrigger";
+  label: string;
+  description?: string;
+  httpMethod: HttpMethod;
+};
+
+export type HttpRequestConfig = {
+  type: "httpRequest";
+  label: string;
+  url: string;
+  httpMethod: HttpMethod;
+  timeoutMs: number;
+  headers: HeaderPair[];
+};
+
+export type ConditionConfig = {
+  type: "condition";
+  label: string;
+  description?: string;
+  field: string;
+  operator: ConditionOperator;
+  value: string;
+};
+
+/**
+ * Dados do nó: union discriminada por `type`, com o MESMO valor gravado em
+ * `node.type` — o discriminador permite narrowing em runtime no painel e na
+ * validação, sem casts.
+ */
+export type FlowNodeData =
+  | ManualTriggerConfig
+  | WebhookTriggerConfig
+  | HttpRequestConfig
+  | ConditionConfig;
 
 export type FlowNode = Node<FlowNodeData, FlowNodeType>;
 export type FlowEdge = Edge;

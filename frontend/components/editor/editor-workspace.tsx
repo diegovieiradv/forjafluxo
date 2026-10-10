@@ -15,6 +15,7 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EditorCanvas } from "./editor-canvas";
 import { NodeLibrary } from "./node-library";
+import { NodePropertiesPanel } from "./node-properties-panel";
 import {
   createEdgeId,
   createInitialGraph,
@@ -22,7 +23,9 @@ import {
   describeRemoval,
   nextNodePosition,
   removeElements,
+  updateNodeConfig,
   validateConnection,
+  type NodeConfigPatch,
 } from "./flow-rules";
 import type { FlowEdge, FlowNode, FlowNodeType } from "./flow-node-types";
 
@@ -31,6 +34,10 @@ interface EditorWorkspaceProps {
   libraryOpen: boolean;
   /** Fecha o drawer sem tocar no estado do cabeçalho. */
   onCloseLibrary: () => void;
+  /** Drawer do painel de configuração aberto (só tem efeito abaixo de `lg`). */
+  propertiesOpen: boolean;
+  /** Fecha o painel sem tocar no estado do cabeçalho. */
+  onCloseProperties: () => void;
 }
 
 /*
@@ -44,11 +51,12 @@ function isNodeRemoveChange(change: NodeChange<FlowNode>): change is NodeRemoveC
 }
 
 /**
- * Área de trabalho do editor: biblioteca de nós + canvas, lado a lado.
+ * Área de trabalho do editor: biblioteca de nós + canvas + painel de
+ * configuração, lado a lado.
  *
  * DONO DO ESTADO: aqui ficam nós, arestas, seleção e o feedback para o
- * usuário. O canvas é só o renderer e a biblioteca só dispara a intenção de
- * adicionar um tipo.
+ * usuário. O canvas é só o renderer, a biblioteca só dispara a intenção de
+ * adicionar um tipo e o painel só emite patches de configuração.
  *
  * Importado dinamicamente com `ssr: false` na página da rota — o canvas é uma
  * superfície de DOM puro e só é montado no browser.
@@ -56,6 +64,8 @@ function isNodeRemoveChange(change: NodeChange<FlowNode>): change is NodeRemoveC
 export function EditorWorkspace({
   libraryOpen,
   onCloseLibrary,
+  propertiesOpen,
+  onCloseProperties,
 }: EditorWorkspaceProps) {
   const [nodes, setNodes, onNodesChangeBase] = useNodesState<FlowNode>(INITIAL_GRAPH.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(INITIAL_GRAPH.edges);
@@ -136,6 +146,17 @@ export function EditorWorkspace({
         return [...previous, node];
       });
       setFeedback(null);
+    },
+    [setNodes],
+  );
+
+  /**
+   * Patch de configuração vindo do painel. Não mexe no `feedback`: editar um
+   * campo não é evento de tela, e o próprio painel já mostra o erro por campo.
+   */
+  const handleUpdateConfig = useCallback(
+    (nodeId: string, patch: NodeConfigPatch) => {
+      setNodes((current) => updateNodeConfig(current, nodeId, patch));
     },
     [setNodes],
   );
@@ -276,6 +297,15 @@ export function EditorWorkspace({
           />
         </div>
       </div>
+
+      {/* Painel de configuração: coluna direita (drawer abaixo de lg). Último
+          filho do flex row para não deslocar a biblioteca/canvas. */}
+      <NodePropertiesPanel
+        nodes={nodes}
+        onUpdateConfig={handleUpdateConfig}
+        open={propertiesOpen}
+        onClose={onCloseProperties}
+      />
     </div>
   );
 }

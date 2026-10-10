@@ -53,6 +53,19 @@ function EditorView({ id }: { id: string }) {
   const [notFound, setNotFound] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
+
+  // Os dois drawers disputam o mesmo espaço abaixo de `lg`, então abrir um
+  // fecha o outro — feitos fora do updater para não depender do estado prévio.
+  const handleToggleLibrary = () => {
+    setPropertiesOpen(false);
+    setLibraryOpen((open) => !open);
+  };
+
+  const handleToggleProperties = () => {
+    setLibraryOpen(false);
+    setPropertiesOpen((open) => !open);
+  };
 
   // Busca inicial/retry; abortada no cleanup. Sem setState síncrono no corpo:
   // o retry limpa o erro no handler e os callbacks abaixo são assíncronos.
@@ -99,13 +112,18 @@ function EditorView({ id }: { id: string }) {
         backHref={workflow ? `/workflows/${workflow.id}` : "/workflows"}
         showLibraryToggle={Boolean(workflow)}
         libraryOpen={libraryOpen}
-        onToggleLibrary={() => setLibraryOpen((open) => !open)}
+        onToggleLibrary={handleToggleLibrary}
+        showPropertiesToggle={Boolean(workflow)}
+        propertiesOpen={propertiesOpen}
+        onToggleProperties={handleToggleProperties}
       />
 
       {workflow ? (
         <EditorWorkspace
           libraryOpen={libraryOpen}
           onCloseLibrary={() => setLibraryOpen(false)}
+          propertiesOpen={propertiesOpen}
+          onCloseProperties={() => setPropertiesOpen(false)}
         />
       ) : notFound ? (
         <Card className="flex flex-1 flex-col items-center justify-center p-8 md:p-12">

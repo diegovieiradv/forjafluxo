@@ -7,6 +7,7 @@ import {
   createInitialGraph,
   createNode,
   describeRemoval,
+  getDefaultConfig,
   nextNodePosition,
   removeElements,
   validateConnection,
@@ -23,7 +24,8 @@ import {
 } from "./flow-node-types";
 
 function node(id: string, type: FlowNodeType): FlowNode {
-  return { id, type, position: { x: 0, y: 0 }, data: { label: FLOW_NODE_CATALOG[type].label } };
+  // `data` é a union discriminada desde o GATE 4: o default do tipo é o fixture.
+  return { id, type, position: { x: 0, y: 0 }, data: getDefaultConfig(type) };
 }
 
 function edge(source: string, target: string): FlowEdge {

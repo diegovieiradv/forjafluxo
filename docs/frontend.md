@@ -2,8 +2,9 @@
 
 Documentação da interface base (**Prompt 9/26**), da integração com a API —
 autenticação, CRUD de workflows e dashboard com dados reais (**Prompt 10/26**) —
-da **base do editor visual** (**Prompt 11/26**) e dos **nodes e conexões do
-editor** (**Prompt 12/26**).
+da **base do editor visual** (**Prompt 11/26**), dos **nodes e conexões do
+editor** (**Prompt 12/26**) e do **painel de configuração dos nodes**
+(**Prompt 13/26**).
 
 ## Visão Geral
 
@@ -258,8 +259,10 @@ workflow é carregado, mas nenhum nó ou aresta era modelado.
   com conjunto vazio).
 - **Sem gráfico persistido (continua verdadeiro)**: o editor só lê
   `name`/`description` do workflow para o cabeçalho; nós, edges e conexões
-  existem **apenas em memória** (Prompt 12), enquanto **configuração,
-  persistência, validação completa e engine** seguem para os próximos prompts.
+  existem **apenas em memória** (Prompt 12), enquanto **persistência,
+  validação completa e engine** seguem para os próximos prompts. A
+  **configuração local dos nodes** entrou no **Prompt 13** (seção seguinte),
+  também em memória.
 - **Biblioteca honesta**: no Prompt 11 nenhum nó de exemplo era exibido — o
   placeholder dizia que a paleta de componentes ainda não existia; no Prompt 12
   os 4 tipos viraram botões funcionais (ver seção seguinte).
@@ -268,9 +271,10 @@ workflow é carregado, mas nenhum nó ou aresta era modelado.
 
 Continuação direta da fundação: o editor em `/workflows/[id]/editor` ganhou a
 **primeira camada interativa** — nodes e conexões — **exclusivamente em
-memória**. Os quatro tipos são **blocos visuais**: não há disparo manual,
-endpoint webhook, chamada HTTP real, condição executável, configuração nem
-credenciais.
+memória**. Os quatro tipos nasceram como **blocos visuais**: sem disparo
+manual, endpoint webhook, chamada HTTP real, condição executável, configuração
+de campos nem credenciais — a **configuração local** veio logo em seguida, no
+**Prompt 13** (seção seguinte), também em memória.
 
 ### Catálogo de nodes (`flow-node-types.ts`)
 
@@ -374,12 +378,134 @@ remoção), `node-library.tsx` (biblioteca funcional) e `editor-flow.css`
 - Distinção de nós por **ícone + texto** (nunca só cor); aresta selecionada
   destacada por espessura além da cor.
 
-### Escopo que NÃO entra nesta etapa
+### Escopo desta etapa
 
-Configuração de nodes, formulários, credenciais, persistência do grafo, graph
-API, validação completa do workflow (Prompt 15), engine/execução e
-publicação/ativação pelo editor. **O backend não foi alterado** e **nenhuma
-migration nova** foi criada.
+O que **entrou no Prompt 12**: nodes no canvas, conexões com regras locais,
+remoção e o aviso de alterações não salvas. O que **NÃO entrava aqui** e
+continua de fora: formulários/credenciais, persistência do grafo, graph API,
+validação completa do workflow (Prompt 15), engine/execução e
+publicação/ativação pelo editor. A **configuração de nodes entrou no
+Prompt 13** (seção seguinte) — **em memória**, sem persistência. **O backend
+não foi alterado** e **nenhuma migration nova** foi criada.
+
+## Editor visual — painel de configuração (Prompt 13)
+
+O editor em `/workflows/[id]/editor` ganhou um **painel lateral de
+configuração** ("Configuração do nó") para os 4 tipos de node — **tudo em
+memória**. Ao recarregar a página, nodes e configs são perdidos e o aviso
+**"Alterações nesta etapa não são salvas."** permanece visível. **Não há**:
+persistência, execução, engine, graph API, credenciais reais, integração
+externa, backend alterado ou migration nova.
+
+### Dados do node (`FlowNodeData` — union discriminada por `type`)
+
+`flow-node-types.ts` passou a tipar a configuração como **union discriminada
+por `type`** (o mesmo valor gravado em `node.type`), permitindo narrowing em
+runtime no painel e na validação, **sem casts**:
+
+| Tipo | Campos dos dados (`node.data`) |
+|---|---|
+| `manualTrigger` | `label`, `description?` |
+| `webhookTrigger` | `label`, `description?`, `httpMethod` |
+| `httpRequest` | `label`, `url`, `httpMethod`, `timeoutMs`, `headers[]` |
+| `condition` | `label`, `description?`, `field`, `operator`, `value` |
+
+Obs.: `condition` também ganhou `description` **opcional** (o plano permitiu).
+
+### Campos exibidos no painel, por tipo
+
+| Tipo | Campos no formulário | Observações |
+|---|---|---|
+| Gatilho Manual | Nome exibido, Descrição | — |
+| Gatilho Webhook | Nome exibido, Descrição, Método HTTP (select) | **Sem URL/webhook real** |
+| Requisição HTTP | Nome exibido, URL, Método HTTP (select), Timeout (ms), Headers (pares chave/valor com **Adicionar header** / **remover**) | **Sem campo de descrição**; a configuração é a chamada em si |
+| Condição | Nome exibido, Descrição, Campo, Operador (select PT-BR), Valor | **Sem avaliação real** da condição |
+
+- Placeholders são **fictícios** (`https://api.exemplo.com`, `status`,
+  `aprovado`) — **zero credenciais/tokens**.
+- O formulário **não tem botão "Salvar"**: cada edição vira um **patch
+  imediato** no estado do workspace.
+
+### Constantes e limites (`flow-node-types.ts`)
+
+| Constante | Valor | Uso |
+|---|---|---|
+| `HTTP_METHODS` | GET, POST, PUT, PATCH, DELETE | selects de método (webhook e HTTP) |
+| `CONDITION_OPERATORS` | `equals`, `not_equals`, `contains`, `greater_than`, `less_than` | operador da Condição — **exibidos em PT-BR** no select: "é igual a", "é diferente de", "contém", "é maior que", "é menor que" (o valor gravado continua sendo o enum) |
+| `DEFAULT_TIMEOUT_MS` | 30000 | timeout padrão da Requisição HTTP |
+| `MAX_TIMEOUT_MS` | 300000 (5 min) | teto do timeout |
+| `MAX_HEADER_COUNT` | 50 | máximo de headers (botão desabilitado no limite) |
+| `MAX_FIELD_LENGTH` / `MAX_VALUE_LENGTH` | 200 / 500 | limite do nome exibido / da descrição |
+
+### Validações locais (feedback por campo)
+
+- Funções puras em `flow-rules.ts`, acionadas **no `onBlur`** do campo (e reavaliadas
+  ao vivo apenas para campos que **já** estão com erro); resultado por campo.
+- Feedback acessível por campo: mensagem com **`role="alert"`**,
+  **`aria-invalid`** e **`aria-describedby`** no input correspondente.
+- Regras: nome não vazio (máx. 200) e descrição (máx. 500); método HTTP
+  pertencente a `HTTP_METHODS`; URL **começando com `http://` ou `https://`**
+  quando preenchida; timeout **inteiro entre 1 e 300000**; header com `value`
+  preenchido exige `key` não vazia; operador pertencente a
+  `CONDITION_OPERATORS`; no máximo 50 headers.
+- **NUNCA desabilita a edição por erro** — a validação global do workflow é
+  do **Prompt 15**. Isto **não** é validação de workflow: é validação
+  **local, por campo**, apenas para feedback imediato no formulário.
+
+### Funções puras novas (`flow-rules.ts`)
+
+| Função | Papel |
+|---|---|
+| `getDefaultConfig(type)` | configuração padrão por tipo (objetos/arrays frescos a cada chamada); `createNode` agora a usa |
+| `updateNodeConfig(nodes, nodeId, patch)` | aplica o patch de forma **imutável** e só no nó alvo; `nodeId` inexistente devolve o **mesmo array** (referência = nada mudou) |
+| `validateManualTriggerConfig` / `validateWebhookTriggerConfig` / `validateHttpRequestConfig` / `validateConditionConfig` | validadores por tipo; aceitam a **entrada bruta** do formulário (enums como `string`) |
+| `validateNodeConfig(config)` | **dispatcher** por tipo — **sem `default` no `switch`**: um tipo novo no union quebra o build até a validação correspondente existir |
+
+### Comportamento do painel (`node-properties-panel.tsx`)
+
+| Contexto | Comportamento |
+|---|---|
+| Telas `≥ lg` | **coluna estática à direita**, simétrica à biblioteca (sempre visível) |
+| Telas `< lg` | **drawer** à direita com toggle **"Configuração"** no header (`aria-expanded`/`aria-controls`); **exclusivo** com o drawer da biblioteca (abrir um fecha o outro) |
+| Sem seleção | estado vazio: **"Selecione um node para configurar."** |
+| Seleção | **derivada** de `nodes.find(n => n.selected)` — sem estado duplicado no painel |
+| Remoção do node | o painel **limpa sozinho** (o node selecionado deixou de existir) |
+| Troca de node | o formulário é remontado por `key={node.id}` — os erros locais renascem limpos |
+| `Escape` / backdrop / botão "Fechar configuração" | fecham o drawer e **devolvem o foco** ao toggle `#node-properties-toggle` |
+| Resize `≥ 1024px` com drawer aberto | fecha o drawer (o painel volta a ser coluna estática) |
+
+### Acessibilidade
+
+- `<aside aria-label="Configuração do nó">` com `h2` "Configuração do nó".
+- Toggle no header: `id="node-properties-toggle"`, `aria-expanded`,
+  `aria-controls="node-properties"`, `aria-label="Configuração do nó"`,
+  visível apenas `< lg`.
+- Erros por campo com `role="alert"`, `aria-invalid`, `aria-describedby` e
+  `<label htmlFor>` real (mesmo padrão do `AuthField`); selects com rótulo
+  próprio (`SelectField`) e `color-scheme:dark` (opções legíveis no tema escuro).
+- Backdrop do drawer é **decorativo** (`aria-hidden="true"`, sem foco).
+
+### Estado em memória (sem persistência)
+
+- A configuração vive no **mesmo estado** `useNodesState` do workspace — nada
+  vai para `localStorage`/`sessionStorage`, **não há autosave** e **nenhuma
+  graph API**.
+- Recarregar a página **zera nodes e configs**; o aviso **"Alterações nesta
+  etapa não são salvas."** permanece na barra do workspace.
+
+### Arquivos desta etapa
+
+| Arquivo | Papel |
+|---|---|
+| `node-properties-panel.tsx` | **novo** — painel lateral "Configuração do nó" (coluna `≥ lg` / drawer `< lg`), formulário por tipo e erros locais |
+| `flow-rules-config.test.ts` | **novo** — 33 testes: defaults, `updateNodeConfig` imutável, todos os validadores e o dispatch |
+
+Modificados: `flow-node-types.ts` (union `FlowNodeData`, constantes e limites),
+`flow-rules.ts` (`getDefaultConfig`, `updateNodeConfig`, validadores e
+dispatcher), `flow-rules.test.ts` (cobertura das funções novas de configuração),
+`editor-workspace.tsx` (estado do drawer do painel +
+`onUpdateConfig`), `editor-header.tsx` (toggle "Configuração") e `page.tsx`
+(dois drawers exclusivos — abrir um fecha o outro).
 
 ## Server vs Client Components (boundary)
 
@@ -402,7 +528,7 @@ Os **layouts continuam Server Components**; só as telas que chamam a API viram
 | `app/(app)/(pages)/executions`, `/credentials`, `/settings` | Server | `EmptyState` estático (sem chamada) |
 | `components/auth/*` | **Client** | contexto, efeitos, router |
 | `components/workflows/*` | **Client** | diálogos com submit |
-| `components/editor/*` | **Client** | canvas DOM (React Flow) + drawer da biblioteca |
+| `components/editor/*` | **Client** | canvas DOM (React Flow) + drawers da biblioteca e do painel de configuração |
 | `components/app/shell-provider.tsx` | **Client** | Context + estado drawer |
 | `components/app/sidebar.tsx` | **Client** | `usePathname`, `useEffect`, `ShellContext` |
 | `components/app/menu-toggle.tsx` | **Client** | Interação + `ShellContext` |
@@ -431,7 +557,7 @@ sem formulário e sem armazenamento de segredo. A API de credenciais existe no s
 | `/dashboard` | Visão geral com **dados reais** | **Conectada à API** — total via `totalElements` + recentes |
 | `/workflows` | Lista paginada + criar/editar/excluir | **Conectada à API** (CRUD completo) |
 | `/workflows/[id]` | Detalhe do workflow (ação **Abrir editor**) | **Conectada à API** (404/409 tratados) |
-| `/workflows/[id]/editor` | Editor visual (nodes + conexões) | **Implementada** — canvas XYFlow com os 4 tipos de node e conexões **em memória** (sem persistência: recarregar zera) |
+| `/workflows/[id]/editor` | Editor visual (nodes + conexões + **painel de configuração**) | **Implementada** — canvas XYFlow com os 4 tipos de node, conexões e painel "Configuração do nó" (campos + validação local por tipo) **em memória** (sem persistência: recarregar zera) |
 | `/executions` | Histórico | **Placeholder** — `EmptyState` (backend não expõe API de execuções) |
 | `/credentials` | Gestão de segredos | **Placeholder estrutural** — `EmptyState`, sem chamada de API (ver seção “Credenciais”) |
 | `/settings` | Configurações | **Placeholder** — `EmptyState` |
@@ -467,10 +593,11 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
    biblioteca funcional por botão, conexões validadas localmente e remoção por
    botão **Remover**/tecla `Delete` — **tudo apenas em memória** (sem
    `localStorage`/`sessionStorage`, sem autosave, sem graph API); recarregar a
-   página zera o canvas. Ainda **não existem**: configuração de nodes,
-   persistência do grafo, validação completa do workflow, engine de execução e
-   publicação/ativação (próximos prompts); o CRUD segue cobrindo apenas
-   `name`/`description`/`status`
+   página zera o canvas. O **painel de configuração** dos 4 tipos entrou no
+   **Prompt 13** — também **em memória**, com validação **local por campo**.
+   Ainda **não existem**: persistência do grafo, validação completa do
+   workflow, engine de execução e publicação/ativação (próximos prompts); o
+   CRUD segue cobrindo apenas `name`/`description`/`status`
 2. **Sem histórico de execuções** — `/executions` é placeholder (o backend ainda não expõe API)
 3. **Sem métricas agregadas no dashboard** — o backend não devolve contagens por status
    nem execuções, então o front **não inventa** números (só `totalElements` + recentes)
@@ -485,6 +612,14 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
    movimentação de nodes, criação de conexões pelo canvas, bloqueio visual de
    self-loop/duplicidade/entrada em gatilho, remoção de edges e nodes pela UI e
    responsividade
+8. **Validação visual apenas parcial (Prompt 13)** — confirmado **no navegador**:
+   painel vazio com seleção, node Requisição HTTP com todos os campos, edição
+   de nome refletida no card, método alterado GET→POST, URL `ftp://invalida`
+   com erro no blur, remoção limpando o painel, Condição com operadores em
+   PT-BR, drawer + toggle "Configuração" em 390px e aviso de não-salvamento
+   visível. **Não verificado em navegador** (coberto por testes unitários +
+   revisão de código): `Escape` fechando o drawer, gestão de foco ao fechar e
+   comportamento de teclado no select de método/operador
 
 ## Dívidas Técnicas Conhecidas
 
@@ -504,6 +639,17 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
    de estado fora do router
 
 ## Validações Realizadas
+
+### Prompt 13/26 (painel de configuração dos nodes)
+
+| Check | Comando | Resultado |
+|-------|---------|-----------|
+| Lint | `npm run lint` | ✅ exit 0 |
+| TypeScript | `npx tsc --noEmit` | ✅ exit 0 |
+| Testes unitários | `npm test` (Vitest) | ✅ 97 testes, 0 falhas |
+| Build | `npm run build` | ✅ exit 0 |
+| Revisão técnica (Reviewer) | — | ✅ APROVADO (0 BLOCKER / 0 MAJOR / 0 MINOR) |
+| Validação visual (Playwright) | — | ⏳ **PARCIAL** — **confirmado no navegador**: painel com estado vazio ("Selecione um node para configurar."), node Requisição HTTP com todos os campos, edição de nome refletida no card, método alterado GET→POST, URL `ftp://invalida` com erro no blur, remoção limpando o painel, Condição com operadores em PT-BR, drawer + toggle "Configuração" em 390px, aviso "Alterações nesta etapa não são salvas." visível. **Não verificado em navegador** (coberto por testes unitários + revisão de código): `Escape` fechando o drawer, devolução de foco ao toggle, teclado no select de método/operador |
 
 ### Prompt 12/26 (nodes + conexões do editor)
 
@@ -555,11 +701,15 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 - Config: `frontend/vitest.config.mts` — `environment: "node"`, alias `@/*` igual ao tsconfig
   e `NEXT_PUBLIC_API_URL=http://api.test` injetada (nenhuma chamada real de rede).
 - Escopo: `lib/**/*.test.ts` — `client.test.ts`, `errors.test.ts`, `token.test.ts`,
-  `date.test.ts` — **e** `components/editor/flow-rules.test.ts` (regras do editor:
-  ids únicos, criação, conexão válida, self-loop, duplicidade, gatilho sem
-  entrada, remoção com edges incidentes nos dois sentidos, estado inicial vazio e
-  red-bridge de ausência de persistência/rede).
-- Total: **64 testes** (37 anteriores + 27 novos do Prompt 12).
+  `date.test.ts` — **e** `components/editor/`:
+  - `flow-rules.test.ts` (regras do editor: ids únicos, criação, conexão válida,
+    self-loop, duplicidade, gatilho sem entrada, remoção com edges incidentes nos
+    dois sentidos, estado inicial vazio e red-bridge de ausência de
+    persistência/rede) — 27 testes;
+  - `flow-rules-config.test.ts` (**novo no Prompt 13**: `getDefaultConfig`,
+    `updateNodeConfig` imutável, validadores por tipo, dispatch e criação de node
+    com configuração inicial) — 33 testes.
+- Total: **97 testes** (37 anteriores + 27 do Prompt 12 + 33 do Prompt 13).
 - Comando: `npm test` (equivale a `vitest run`).
 
 ## Critérios de Aceite — Prompt 10/26

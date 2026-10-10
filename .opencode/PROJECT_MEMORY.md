@@ -2,7 +2,7 @@
 
 ## Visão técnica atual
 
-- Projeto FlowForge — série de 26 prompts; **Prompt 12 de 26 concluído** (alterações no working tree, aguardando commit).
+- Projeto FlowForge — série de 26 prompts; **Prompt 13 de 26 implementado (alterações no working tree, aguardando commit)**; Prompt 12 commitado (`17228f1`); HEAD verificado em `58714be` (`chore: ignore playwright mcp artifacts`); verificar `git status` antes de assumir o estado do repositório.
 - Monorepo com dois apps (frontend/backend) e infra local via Docker Compose.
 
 ## Stack e arquitetura
@@ -72,7 +72,7 @@
   - Documentação atualizada: `docs/frontend.md`, `frontend/README.md`, `README.md`.
   - Re-review: APROVADO COM CORREÇÕES (4 MINOR), correções aplicadas e re-review das correções APROVADO — foco no fechamento da Node Library, z-index, export named e title na descrição.
   - Nós/edges/conexões ficaram para o **Prompt 12**, já entregues abaixo.
-- **Prompt 12 (nodes + conexões do editor) concluído — alterações no working tree, aguardando commit** (mensagem proposta: `feat: add workflow nodes and connections`).
+- **Prompt 12 (nodes + conexões do editor) concluído e commitado — `17228f1` (`feat: add workflow nodes and connections`).**
   - Primeira camada interativa do editor em `/workflows/[id]/editor`: **nodes e conexões exclusivamente em memória** (o Prompt 11 continua sendo a fundação da rota).
   - **4 tipos visuais** (`node.type` estável): Gatilho Manual (`manualTrigger`), Gatilho Webhook (`webhookTrigger`), Requisição HTTP (`httpRequest`) e Condição (`condition`) — apenas blocos visuais: sem disparo manual, sem endpoint webhook, sem chamada HTTP real, sem condição executável, sem configuração e sem credenciais.
   - **Handles**: gatilhos = só saída; HTTP/Condição = entrada + saída (`HANDLE_IN`/`HANDLE_OUT`).
@@ -86,12 +86,28 @@
   - **Validações**: lint OK, tsc OK, **64 testes frontend** (Vitest) OK (37 anteriores + 27 novos), build OK; **Reviewer APROVADO — 0 BLOCKER / 0 MAJOR / 0 MINOR** (3 MINOR anteriores corrigidos).
   - **Validação visual Playwright PARCIAL**: confirmados no navegador editor carregado, canvas inicialmente vazio, biblioteca com os 4 tipos, adição dos 4 nodes, seleção, botão "Remover" habilitado com seleção e aviso "Alterações nesta etapa não são salvas." visível; **não verificados em tela** (cobertos por testes unitários + revisão de código): movimentação de nodes, criação de conexões pelo canvas, bloqueios visuais de self-loop/duplicidade/entrada em gatilho, remoção de edges/nodes pela UI e responsividade.
   - **Backend não alterado; nenhuma migration nova.** Documentação atualizada: `docs/frontend.md`, `frontend/README.md`, `README.md`.
-  - **Seguem NÃO implementados** (escopo dos prompts 13+): configuração de nodes (Prompt 13+), persistência do grafo (mais adiante), validação completa (Prompt 15) e engine (prompts finais).
+  - **Seguem NÃO implementados**: configuração de nodes **agora existe em memória (Prompt 13)**; **persistência do grafo (Prompt 14)**, **validação global (Prompt 15)** e **engine (prompts finais)** seguem não implementados.
+- **Prompt 13 (painel de configuração local dos nodes) implementado — alterações no working tree, aguardando commit** (HEAD ainda em `58714be`).
+  - Painel de configuração local dos **4 tipos de nodes**, tudo **em memória** (mesmo estado `useNodesState` do Prompt 12).
+  - **Decisões técnicas**:
+    - `FlowNodeData` é uma **union discriminada por `type`** (`label` + campos específicos por tipo).
+    - Constantes: `HTTP_METHODS`, `CONDITION_OPERATORS`, `DEFAULT_TIMEOUT_MS=30000`, `MAX_TIMEOUT_MS=300000`, `MAX_HEADER_COUNT=50`.
+    - Funções **puras** em `flow-rules.ts`: `getDefaultConfig`, `updateNodeConfig` (imutável), 4 validadores + dispatcher `validateNodeConfig`.
+    - `createNode` passou a usar `getDefaultConfig`.
+    - Painel `node-properties-panel.tsx`: seleção de nodes **derivada** de `nodes.find(n => n.selected)` (sem estado duplicado); coluna `≥ lg` / drawer `< lg` **exclusivo** com a biblioteca.
+    - Validações locais **no blur** com `role="alert"` / `aria-invalid` / `aria-describedby`; **nunca desabilita edição**.
+    - Condição inclui **descrição opcional**; operadores exibidos em **PT-BR**.
+  - **Funcionalidades reais**: editar nome, descrição, método, URL, headers (chave-valor), timeout, campo, operador e valor conforme o tipo; `label` reflete no card; remoção do node limpa o painel.
+  - **Testes**: **97 totais** (64 baseline + 33 novos em `flow-rules-config.test.ts`). Reviewer **0 BLOCKER / 0 MAJOR / 0 MINOR**. **Validação visual CONFIRMADA no navegador** (painel, edição, erro URL, remoção, Condição, drawer mobile, aviso de não salvas).
+  - **Limitações**: sem persistência (perda ao reload), sem execução/engine/credentials, **backend intocado**, validação **local ≠ global** (fica para o Prompt 15).
+  - **Arquivos**: novos `node-properties-panel.tsx`, `flow-rules-config.test.ts`; modificados `flow-node-types.ts`, `flow-rules.ts`, `editor-workspace.tsx`, `editor-header.tsx`, `page.tsx`, `flow-rules.test.ts`; docs (`docs/frontend.md`).
+  - **Mensagem de commit proposta**: `feat: add workflow node configuration.`
+  - **Próximo**: **Prompt 14** (persistência do grafo — graph API).
 - **Prompt 10 (auth frontend + CRUD de workflows + dashboard real) concluído e validado.**
   - Validações do frontend confirmadas nesta gravação: 37/37 testes Vitest passando; lint/tsc/build reportados OK.
   - Backend reportado: 102 testes passando, 0 falhas.
-- Observação de Git ao atualizar esta memória (verificada com `git status`/`git log`): Prompt 10 commitado (`a7d57f9 feat: add frontend authentication and workflow management`); **Prompt 11 commitado** (`79a932a feat: add visual workflow editor foundation`, HEAD atual); as alterações do **Prompt 12 estão no working tree, não commitadas** (4 arquivos modificados + 4 novos em `frontend/components/editor/`). Verificar `git status` antes de assumir qualquer estado de commit.
-- **Escopo conscientemente NÃO implementado até aqui**: **nodes/conexões em memória entregues no Prompt 12** (configuração de nodes, persistência do grafo, validação completa do workflow e engine de execução seguem não implementados), execuções/credentials/settings funcionais (apenas placeholders honestos), UI de versions, webhooks.
+- Observação de Git ao atualizar esta memória (verificada com `git status`/`git log`): Prompt 10 commitado (`a7d57f9 feat: add frontend authentication and workflow management`); Prompt 11 commitado (`79a932a feat: add visual workflow editor foundation`); **Prompt 12 commitado** (`17228f1 feat: add workflow nodes and connections`); HEAD em `58714be chore: ignore playwright mcp artifacts` (do `.gitignore`); **Prompt 13 ainda NÃO commitado** — alterações no working tree aguardando commit com a mensagem proposta `feat: add workflow node configuration.` Verificar `git status` antes de assumir qualquer estado de commit — o working tree pode conter alterações de etapas posteriores.
+- **Escopo conscientemente NÃO implementado até aqui**: **nodes/conexões (Prompt 12) e configuração de nodes em memória (Prompt 13) entregues**; **persistência do grafo (Prompt 14), validação global do workflow (Prompt 15) e engine de execução seguem não implementados**, execuções/credentials/settings funcionais (apenas placeholders honestos), UI de versions, webhooks.
 
 ## Dívidas técnicas conscientes
 

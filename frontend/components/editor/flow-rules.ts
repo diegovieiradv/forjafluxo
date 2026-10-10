@@ -1,11 +1,22 @@
 import type { XYPosition } from "@xyflow/react";
 import {
+  CONDITION_OPERATORS,
   CONNECTION_COMPATIBILITY,
+  DEFAULT_TIMEOUT_MS,
   FLOW_NODE_CATALOG,
+  HTTP_METHODS,
+  MAX_FIELD_LENGTH,
+  MAX_HEADER_COUNT,
+  MAX_TIMEOUT_MS,
+  MAX_VALUE_LENGTH,
   TRIGGER_TYPES,
+  type ConditionOperator,
   type FlowEdge,
   type FlowNode,
+  type FlowNodeData,
   type FlowNodeType,
+  type HeaderPair,
+  type HttpMethod,
 } from "./flow-node-types";
 
 /**
@@ -35,7 +46,7 @@ export type ConnectionValidation = { ok: true } | { ok: false; reason: string };
  * Cria um nó completo e já selecionado (o nó recém-adicionado é o foco da
  * próxima ação do usuário).
  *
- * @param type tipo do catálogo — define o rótulo de `data.label`.
+ * @param type tipo do catálogo — define os dados iniciais via `getDefaultConfig`.
  * @param position coordenada no espaço do canvas.
  * @param id opcional; sem ele usa `crypto.randomUUID()`.
  */
@@ -44,7 +55,7 @@ export function createNode(type: FlowNodeType, position: XYPosition, id?: string
     id: id ?? crypto.randomUUID(),
     type,
     position: { x: position.x, y: position.y },
-    data: { label: FLOW_NODE_CATALOG[type].label },
+    data: getDefaultConfig(type),
     selected: true,
   };
 }
@@ -224,4 +235,231 @@ export function describeRemoval(removedNodes: number, removedEdges: number): str
  */
 export function createInitialGraph(): { nodes: FlowNode[]; edges: FlowEdge[] } {
   return { nodes: [], edges: [] };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Configuração dos nós                                                      */
+/* -------------------------------------------------------------------------- */
+
+/** Erros de validação por campo, na chave usada pelo painel (ex.: `"headers.0.key"`). */
+export type FieldErrors = Record<string, string>;
+
+/** Resultado da validação de configuração: ou passa, ou traz os erros por campo. */
+export type NodeConfigValidation = { ok: true } | { ok: false; errors: FieldErrors };
+
+/** Patch de configuração: qualquer membro do union, SEM o discriminador `type`. */
+export type NodeConfigPatch = {
+  [K in FlowNodeType]: Partial<Omit<Extract<FlowNodeData, { type: K }>, "type">>;
+}[FlowNodeType];
+
+/*
+ * "Input types": a validação recebe o valor bruto do formulário, que pode
+ * carregar uma string fora do enum (o `select` impede, mas o estado do React
+ * Flow ainda não re-renderizou). Os enums entram como `string` de propósito —
+ * a checagem de pertencimento acontece em runtime — e o discriminador continua
+ * literal para o narrowing em runtime. Já `validateNodeConfig` mantém o union
+ * estrito, porque o painel só chama com dados tipados.
+ */
+export interface ManualTriggerInput {
+  type: "manualTrigger";
+  label: string;
+  description?: string;
+}
+
+export interface WebhookTriggerInput {
+  type: "webhookTrigger";
+  label: string;
+  description?: string;
+  httpMethod: string;
+}
+
+export interface HttpRequestInput {
+  type: "httpRequest";
+  label: string;
+  url: string;
+  httpMethod: string;
+  timeoutMs: number;
+  headers: readonly HeaderPair[];
+}
+
+export interface ConditionInput {
+  type: "condition";
+  label: string;
+  description?: string;
+  field: string;
+  operator: string;
+  value: string;
+}
+
+/** Narrowing em runtime dos enums: rejeita o que não está na lista oficial. */
+function isHttpMethod(value: string): value is HttpMethod {
+  return (HTTP_METHODS as readonly string[]).includes(value);
+}
+
+function isConditionOperator(value: string): value is ConditionOperator {
+  return (CONDITION_OPERATORS as readonly string[]).includes(value);
+}
+
+/** Regras compartilhadas: nome obrigatório com limite + descrição opcional limitada. */
+function validateLabelAndDescription(label: string, description?: string): FieldErrors {
+  const errors: FieldErrors = {};
+
+  if (label.trim() === "") {
+    errors.label = "Informe um nome para exibir.";
+  } else if (label.length > MAX_FIELD_LENGTH) {
+    errors.label = `O nome deve ter no máximo ${MAX_FIELD_LENGTH} caracteres.`;
+  }
+
+  if (description !== undefined && description.length > MAX_VALUE_LENGTH) {
+    errors.description = `A descrição deve ter no máximo ${MAX_VALUE_LENGTH} caracteres.`;
+  }
+
+  return errors;
+}
+
+/** Configuração válida do Gatilho Manual: apenas nome + descrição. */
+export function validateManualTriggerConfig(config: ManualTriggerInput): FieldErrors {
+  return validateLabelAndDescription(config.label, config.description);
+}
+
+/** Configuração válida do Gatilho Webhook: nome + descrição + método HTTP válido. */
+export function validateWebhookTriggerConfig(config: WebhookTriggerInput): FieldErrors {
+  const errors = validateLabelAndDescription(config.label, config.description);
+
+  if (!isHttpMethod(config.httpMethod)) {
+    errors.httpMethod = "Selecione um método HTTP válido.";
+  }
+
+  return errors;
+}
+
+/**
+ * Configuração válida da Requisição HTTP: nome, URL opcional com esquema
+ * http(s), método válido, timeout inteiro dentro do limite, no máximo
+ * `MAX_HEADER_COUNT` headers e chave obrigatória quando o valor é preenchido.
+ */
+export function validateHttpRequestConfig(config: HttpRequestInput): FieldErrors {
+  const errors = validateLabelAndDescription(config.label);
+
+  const url = config.url.trim();
+  if (url !== "" && !/^https?:\/\//i.test(config.url)) {
+    errors.url = "A URL deve começar com http:// ou https://.";
+  }
+
+  if (!isHttpMethod(config.httpMethod)) {
+    errors.httpMethod = "Selecione um método HTTP válido.";
+  }
+
+  if (
+    !Number.isInteger(config.timeoutMs) ||
+    config.timeoutMs <= 0 ||
+    config.timeoutMs > MAX_TIMEOUT_MS
+  ) {
+    errors.timeoutMs = `O timeout deve ser um número inteiro entre 1 e ${MAX_TIMEOUT_MS} ms.`;
+  }
+
+  if (config.headers.length > MAX_HEADER_COUNT) {
+    errors.headers = `O número máximo de headers é ${MAX_HEADER_COUNT}.`;
+  } else {
+    config.headers.forEach((header, index) => {
+      if (header.value.trim() !== "" && header.key.trim() === "") {
+        errors[`headers.${index}.key`] = "Informe a chave do header quando houver valor.";
+      }
+    });
+  }
+
+  return errors;
+}
+
+/** Configuração válida da Condição: nome + descrição + campo e operador preenchidos. */
+export function validateConditionConfig(config: ConditionInput): FieldErrors {
+  const errors = validateLabelAndDescription(config.label, config.description);
+
+  if (config.field.trim() === "") {
+    errors.field = "Informe o campo a avaliar.";
+  }
+
+  if (!isConditionOperator(config.operator)) {
+    errors.operator = "Selecione um operador válido.";
+  }
+
+  return errors;
+}
+
+function toValidation(errors: FieldErrors): NodeConfigValidation {
+  return Object.keys(errors).length === 0 ? { ok: true } : { ok: false, errors };
+}
+
+/**
+ * Valida a configuração COMPLETA de um nó, por tipo. Sem `default` no switch:
+ * um tipo novo no union quebra o build até a validação correspondente existir.
+ */
+export function validateNodeConfig(config: FlowNodeData): NodeConfigValidation {
+  switch (config.type) {
+    case "manualTrigger":
+      return toValidation(validateManualTriggerConfig(config));
+    case "webhookTrigger":
+      return toValidation(validateWebhookTriggerConfig(config));
+    case "httpRequest":
+      return toValidation(validateHttpRequestConfig(config));
+    case "condition":
+      return toValidation(validateConditionConfig(config));
+  }
+}
+
+/** Configuração padrão por tipo, com objetos/arrays frescos a cada chamada. */
+function buildDefaultConfig(type: FlowNodeType): FlowNodeData {
+  const label = FLOW_NODE_CATALOG[type].label;
+
+  switch (type) {
+    case "manualTrigger":
+      return { type: "manualTrigger", label, description: "" };
+    case "webhookTrigger":
+      return { type: "webhookTrigger", label, description: "", httpMethod: "POST" };
+    case "httpRequest":
+      return {
+        type: "httpRequest",
+        label,
+        url: "",
+        httpMethod: "GET",
+        timeoutMs: DEFAULT_TIMEOUT_MS,
+        headers: [],
+      };
+    case "condition":
+      return { type: "condition", label, description: "", field: "", operator: "equals", value: "" };
+  }
+}
+
+/**
+ * Configuração inicial do nó recém-criado, tipada pelo próprio tipo pedido.
+ *
+ * O cast é a única saída possível do `buildDefaultConfig` (que devolve o union
+ * inteiro): em runtime o switch garante que o objeto tem exatamente o
+ * discriminador pedido, e em compile time o `Extract` estreita o union ao
+ * membro correspondente.
+ */
+export function getDefaultConfig<T extends FlowNodeType>(
+  type: T,
+): Extract<FlowNodeData, { type: T }> {
+  return buildDefaultConfig(type) as Extract<FlowNodeData, { type: T }>;
+}
+
+/**
+ * Aplica um patch de configuração de forma imutável, só no nó pedido.
+ *
+ * Um `nodeId` inexistente devolve o MESMO array (nada mudou), então o chamador
+ * pode usar a referência para detectar que não houve alteração. Os demais nós
+ * preservam a referência — só o nó alvo ganha um objeto novo.
+ */
+export function updateNodeConfig(
+  nodes: FlowNode[],
+  nodeId: string,
+  patch: NodeConfigPatch,
+): FlowNode[] {
+  const target = nodes.find((node) => node.id === nodeId);
+  if (!target) return nodes;
+
+  return nodes.map((node) =>
+    node.id === nodeId ? { ...node, data: { ...node.data, ...patch } } : node,
+  );
 }
