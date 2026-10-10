@@ -50,6 +50,7 @@ Thumbs.db
 .cache/
 .parcel-cache/
 .tmp/
+.playwright-mcp/
 temp/
 *.tmp
 
