@@ -2,7 +2,7 @@
 
 ## Visão técnica atual
 
-- Projeto FlowForge — série de 26 prompts; **Prompt 10 de 26 concluído**.
+- Projeto FlowForge — série de 26 prompts; **Prompt 12 de 26 concluído** (alterações no working tree, aguardando commit).
 - Monorepo com dois apps (frontend/backend) e infra local via Docker Compose.
 
 ## Stack e arquitetura
@@ -57,7 +57,7 @@
 
 ## Estado da série de prompts
 
-- **Prompt 11 (Visual Editor Base) concluído — alterações no working tree, aguardando commit.**
+- **Prompt 11 (Visual Editor Base) concluído e commitado — HEAD `79a932a` ("feat: add visual workflow editor foundation").**
   - Dependência `@xyflow/react` `^12.12.0` adicionada ao frontend.
   - Rota criada: `/workflows/[id]/editor`.
   - Componentes do editor (`frontend/components/editor/`): canvas, header, workspace, node library placeholder e CSS (`editor-canvas.tsx`, `editor-header.tsx`, `editor-workspace.tsx`, `node-library.tsx`, `editor-flow.css`).
@@ -71,12 +71,27 @@
   - Validação visual iniciada mas não concluída dentro do timebox — tratada como **limitação não bloqueante** (escopo estrutural verificado, sem regressão detectada).
   - Documentação atualizada: `docs/frontend.md`, `frontend/README.md`, `README.md`.
   - Re-review: APROVADO COM CORREÇÕES (4 MINOR), correções aplicadas e re-review das correções APROVADO — foco no fechamento da Node Library, z-index, export named e title na descrição.
-  - **Seguem NÃO implementados** (escopo dos prompts 12+): nós funcionais, conexões/edges, configuração, persistência, validação e engine.
+  - Nós/edges/conexões ficaram para o **Prompt 12**, já entregues abaixo.
+- **Prompt 12 (nodes + conexões do editor) concluído — alterações no working tree, aguardando commit** (mensagem proposta: `feat: add workflow nodes and connections`).
+  - Primeira camada interativa do editor em `/workflows/[id]/editor`: **nodes e conexões exclusivamente em memória** (o Prompt 11 continua sendo a fundação da rota).
+  - **4 tipos visuais** (`node.type` estável): Gatilho Manual (`manualTrigger`), Gatilho Webhook (`webhookTrigger`), Requisição HTTP (`httpRequest`) e Condição (`condition`) — apenas blocos visuais: sem disparo manual, sem endpoint webhook, sem chamada HTTP real, sem condição executável, sem configuração e sem credenciais.
+  - **Handles**: gatilhos = só saída; HTTP/Condição = entrada + saída (`HANDLE_IN`/`HANDLE_OUT`).
+  - **Arquivos novos** em `frontend/components/editor/`: `flow-node-types.ts` (catálogo dos 4 tipos), `flow-rules.ts` (funções puras: `createNode` com `crypto.randomUUID`, `validateConnection`, `createEdgeId` determinístico, `removeElements` com remoção de edges incidentes, `describeRemoval`, `createInitialGraph` vazio), `flow-rules.test.ts` (**27 testes**) e `node-components.tsx` (componentes de node + `nodeTypes`).
+  - **Arquivos modificados**: `editor-canvas.tsx` (`nodeTypes`, `isValidConnection`, `deleteKeyCode={["Delete"]}`), `editor-workspace.tsx` (`useNodesState`/`useEdgesState`, `onConnect`, botão "Remover", aviso "Alterações nesta etapa não são salvas.", foco/announce após remoção), `node-library.tsx` (biblioteca funcional: 4 botões acessíveis com `aria-label` "Adicionar …") e `editor-flow.css` (estilos dos nodes + `focus-visible` próprio).
+  - **Biblioteca** por botão (sem drag-and-drop, sem adição automática); drawer `< lg` e coluna estática `≥ lg` preservados do Prompt 11.
+  - **Regras locais de conexão**: sem self-loop; sem duplicidade (comparada por campos, não por id); sem conexão entrando em gatilho; ids de edge únicos e determinísticos; tipo desconhecido rejeitado (guard `Object.hasOwn`); ao remover node, edges incidentes (nos dois sentidos) são removidas.
+  - **Remoção**: botão "Remover" explícito (desabilitado sem seleção) + tecla `Delete`; foco devolvido ao canvas com anúncio `aria-live` (`describeRemoval`).
+  - **Estado só em memória**: sem `localStorage`/`sessionStorage`, sem autosave, sem graph API — recarregar a página volta o canvas vazio (aviso de "não salvas" visível).
+  - **Acessibilidade**: `aria-label` na biblioteca e no canvas, `role="status"`/`aria-live`, `focus-visible` dos nodes, distinção por ícone + texto (nunca só cor).
+  - **Validações**: lint OK, tsc OK, **64 testes frontend** (Vitest) OK (37 anteriores + 27 novos), build OK; **Reviewer APROVADO — 0 BLOCKER / 0 MAJOR / 0 MINOR** (3 MINOR anteriores corrigidos).
+  - **Validação visual Playwright PARCIAL**: confirmados no navegador editor carregado, canvas inicialmente vazio, biblioteca com os 4 tipos, adição dos 4 nodes, seleção, botão "Remover" habilitado com seleção e aviso "Alterações nesta etapa não são salvas." visível; **não verificados em tela** (cobertos por testes unitários + revisão de código): movimentação de nodes, criação de conexões pelo canvas, bloqueios visuais de self-loop/duplicidade/entrada em gatilho, remoção de edges/nodes pela UI e responsividade.
+  - **Backend não alterado; nenhuma migration nova.** Documentação atualizada: `docs/frontend.md`, `frontend/README.md`, `README.md`.
+  - **Seguem NÃO implementados** (escopo dos prompts 13+): configuração de nodes (Prompt 13+), persistência do grafo (mais adiante), validação completa (Prompt 15) e engine (prompts finais).
 - **Prompt 10 (auth frontend + CRUD de workflows + dashboard real) concluído e validado.**
   - Validações do frontend confirmadas nesta gravação: 37/37 testes Vitest passando; lint/tsc/build reportados OK.
   - Backend reportado: 102 testes passando, 0 falhas.
-- Observação de Git ao atualizar esta memória (verificada com `git status`/`git log`): Prompt 10 commitado (`a7d57f9 feat: add frontend authentication and workflow management`); as alterações do **Prompt 11 estavam ainda no working tree, não commitadas**. Verificar `git status` antes de assumir qualquer estado de commit.
-- **Escopo conscientemente NÃO implementado até aqui**: base do editor visual entregue no Prompt 11 (canvas estrutural vazio, sem nodes/conexões funcionais), engine de execução, execuções/credentials/settings funcionais (apenas placeholders honestos), UI de versions, webhooks.
+- Observação de Git ao atualizar esta memória (verificada com `git status`/`git log`): Prompt 10 commitado (`a7d57f9 feat: add frontend authentication and workflow management`); **Prompt 11 commitado** (`79a932a feat: add visual workflow editor foundation`, HEAD atual); as alterações do **Prompt 12 estão no working tree, não commitadas** (4 arquivos modificados + 4 novos em `frontend/components/editor/`). Verificar `git status` antes de assumir qualquer estado de commit.
+- **Escopo conscientemente NÃO implementado até aqui**: **nodes/conexões em memória entregues no Prompt 12** (configuração de nodes, persistência do grafo, validação completa do workflow e engine de execução seguem não implementados), execuções/credentials/settings funcionais (apenas placeholders honestos), UI de versions, webhooks.
 
 ## Dívidas técnicas conscientes
 

@@ -3,7 +3,7 @@
 Frontend do **FlowForge** em [Next.js](https://nextjs.org) (App Router, React, TypeScript, Tailwind CSS).
 
 A documentação detalhada (identidade visual, App Shell, autenticação, API client, CRUD de
-workflows, dashboard, **base do editor visual**, limitações e dívidas) está em
+workflows, dashboard, **editor visual — nodes e conexões**, limitações e dívidas) está em
 [`../docs/frontend.md`](../docs/frontend.md).
 
 ## Setup
@@ -39,27 +39,37 @@ Testes unitários com **Vitest** (`vitest.config.mts`):
 
 - `environment: "node"`, alias `@/*` igual ao `tsconfig.json`
 - `NEXT_PUBLIC_API_URL` injetada nos testes — **nenhuma chamada real de rede**
-- Escopo: `lib/**/*.test.ts` (`client`, `errors`, `token`, `date`)
+- Escopo: `lib/**/*.test.ts` (`client`, `errors`, `token`, `date`) +
+  `components/editor/flow-rules.test.ts` (regras de nodes/conexões do editor)
+- Total: **64 testes** (37 anteriores + 27 do Prompt 12)
 
 ```bash
 npm test         # roda uma vez (CI)
 npx vitest       # modo watch, localmente
 ```
 
-## Editor visual (Prompt 11)
+## Editor visual (Prompt 11 + 12)
 
 Rota `/workflows/[id]/editor`, aberta pela ação **Abrir editor** em `/workflows/[id]`:
 
-- canvas **XYFlow vazio** (`nodes = []`, `edges = []`) com `Controls`, `Background`
-  (dots) e rótulos de acessibilidade em PT-BR;
-- `Node Library` placeholder — drawer abaixo de `lg` (Escape, backdrop, foco de volta
-  ao toggle) e coluna estática em `≥ lg`;
+- **nodes e conexões em memória**: 4 tipos visuais (Gatilho Manual, Gatilho
+  Webhook, Requisição HTTP, Condição — blocos visuais, sem disparo/endpoint/
+  chamada real/condição executável), biblioteca funcional por botão acessível
+  (`aria-label` "Adicionar …", sem drag-and-drop e sem adição automática),
+  regras locais de conexão (sem self-loop, sem duplicidade, sem conexão entrando
+  em gatilho, ids de edge determinísticos) e remoção pelo botão **Remover** ou
+  tecla `Delete`, com foco devolvido ao canvas e anúncio via `aria-live`;
+- biblioteca: drawer abaixo de `lg` (Escape, backdrop, foco de volta ao toggle)
+  e coluna estática em `≥ lg`;
 - cabeçalho próprio (voltar + toggle da biblioteca) e estados de loading / erro /
   404 uniforme;
 - workspace montado só no browser via `dynamic(..., { ssr: false })`.
 
-**Ainda não existem** (próximos prompts): nós, edges, conexões, configuração de nós,
-persistência do grafo, validação e engine de execução.
+**Sem persistência**: o estado vive **apenas em memória** (`useNodesState`/
+`useEdgesState`) — ao recarregar a página o canvas volta vazio e o aviso
+"Alterações nesta etapa não são salvas." permanece visível. **Ainda não existem**
+(próximos prompts): configuração de nós, persistência do grafo, validação
+completa e engine de execução.
 
 ## Learn More
 

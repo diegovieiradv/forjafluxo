@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
-import { Blocks, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FLOW_NODE_CATALOG, FLOW_NODE_TYPES, type FlowNodeType } from "./flow-node-types";
 
 interface NodeLibraryProps {
   /**
@@ -11,10 +12,13 @@ interface NodeLibraryProps {
    */
   open: boolean;
   onClose: () => void;
+  /** Adiciona um tipo do catálogo ao canvas. O estado vive no workspace. */
+  onAddNode: (type: FlowNodeType) => void;
 }
 
 /**
- * Biblioteca de nós — placeholder desta fase (nenhum dado de exemplo).
+ * Biblioteca de nós: catálogo visual do editor (bloco visível, sem
+ * configuração nesta etapa).
  *
  * Comportamento responsivo espelha o `Sidebar`:
  *   < lg   drawer à direita (translate + backdrop), fechável por toggle/Escape;
@@ -23,7 +27,7 @@ interface NodeLibraryProps {
  * O id `"node-library-toggle"` é o mesmo usado pelo botão no cabeçalho do
  * editor (mesmo padrão literal do `"menu-toggle"` do Shell).
  */
-export function NodeLibrary({ open, onClose }: NodeLibraryProps) {
+export function NodeLibrary({ open, onClose, onAddNode }: NodeLibraryProps) {
   // Caminho único de fechamento: fecha o drawer e devolve o foco ao botão que
   // o abriu. `useCallback` mantém a identidade estável entre renders (troca de
   // identidade apenas quando `onClose` muda), evitando recriar o listener do
@@ -32,6 +36,20 @@ export function NodeLibrary({ open, onClose }: NodeLibraryProps) {
     onClose();
     document.getElementById("node-library-toggle")?.focus();
   }, [onClose]);
+
+  // Adicionar um nó fecha o drawer abaixo de `lg` (senão o painel cobriria o
+  // canvas recém-populado) e devolve o foco ao toggle. Em `lg+` a biblioteca é
+  // coluna estática: adicionar mantém o painel aberto para inserir em sequência.
+  const handleAdd = useCallback(
+    (type: FlowNodeType) => {
+      onAddNode(type);
+
+      if (!window.matchMedia("(min-width: 1024px)").matches) {
+        closeAndRefocus();
+      }
+    },
+    [onAddNode, closeAndRefocus],
+  );
 
   // Escape fecha o drawer e devolve o foco ao botão que o abriu.
   useEffect(() => {
@@ -97,18 +115,50 @@ export function NodeLibrary({ open, onClose }: NodeLibraryProps) {
           </Button>
         </div>
 
-        <div className="flex flex-1 flex-col items-start gap-3 overflow-y-auto p-4">
-          <span
-            aria-hidden="true"
-            className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-raised text-foreground-muted"
-          >
-            <Blocks className="h-5 w-5" />
-          </span>
-          <p className="text-sm leading-6 text-foreground-secondary">
-            Os nós disponíveis aparecerão aqui quando a paleta de componentes for
-            adicionada. Nenhum nó de exemplo é exibido nesta fase.
-          </p>
-        </div>
+        <ul className="flex flex-1 flex-col gap-2 overflow-y-auto p-4">
+          {FLOW_NODE_TYPES.map((type) => {
+            const { Icon, label, description, category } = FLOW_NODE_CATALOG[type];
+
+            return (
+              <li key={type}>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  aria-label={`Adicionar ${label}`}
+                  onClick={() => handleAdd(type)}
+                  // `md` fixa a altura em 44px, mas a descrição ocupa duas
+                  // linhas: `h-auto!` libera a altura e `min-h-11` mantém o
+                  // alvo de toque >= 44px.
+                  className="h-auto! min-h-11 w-full"
+                >
+                  {/* O botão é `justify-center`/`px-4`: o span interno ocupa a
+                      largura toda e alinha o conteúdo à esquerda. */}
+                  <span className="flex w-full items-center gap-3 text-left">
+                    <span
+                      aria-hidden="true"
+                      className={[
+                        "flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-raised",
+                        category === "trigger"
+                          ? "text-accent"
+                          : category === "logic"
+                            ? "text-warning"
+                            : "text-foreground",
+                      ].join(" ")}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-sm font-medium text-foreground">{label}</span>
+                      <span className="text-xs leading-5 text-foreground-muted">
+                        {description}
+                      </span>
+                    </span>
+                  </span>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
       </aside>
     </>
   );

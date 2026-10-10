@@ -2,7 +2,8 @@
 
 Documentação da interface base (**Prompt 9/26**), da integração com a API —
 autenticação, CRUD de workflows e dashboard com dados reais (**Prompt 10/26**) —
-e da **base do editor visual** (**Prompt 11/26**).
+da **base do editor visual** (**Prompt 11/26**) e dos **nodes e conexões do
+editor** (**Prompt 12/26**).
 
 ## Visão Geral
 
@@ -234,10 +235,15 @@ Telas e sessão conectadas ao backend (`/api/auth/*`). **Nenhuma autenticação 
 ## Editor visual — base (Prompt 11)
 
 Rota `/workflows/[id]/editor`, aberta pela ação **Abrir editor** em
-`/workflows/[id]`. Esta etapa entrega **apenas a fundação**: o canvas existe e o
-workflow é carregado, mas **nenhum nó ou aresta é modelado**.
+`/workflows/[id]`. Esta etapa entregou **apenas a fundação**: o canvas existe e o
+workflow é carregado, mas nenhum nó ou aresta era modelado.
 
-| Peça | Arquivo | Papel |
+> **Estado atual**: a fundação do Prompt 11 continua sendo a base da rota, mas o
+> canvas vazio e a biblioteca-placeholder descritos abaixo **deram lugar à camada
+> interativa do Prompt 12** (seção seguinte). Mantém-se aqui o histórico — o que
+> cada peça nasceu para fazer — e a seção seguinte descreve o estado vigente.
+
+| Peça | Arquivo | Papel (na fundação) |
 |---|---|---|
 | Rota | `app/(app)/workflows/[id]/editor/page.tsx` | Client: carrega o workflow (`GET /{id}`) com loading/erro/404/retry e monta o workspace via `dynamic(..., { ssr: false })` |
 | `EditorHeader` | `components/editor/editor-header.tsx` | eyebrow "Editor", título/descrição, **Voltar** e toggle da biblioteca (`aria-expanded`/`aria-controls`) |
@@ -245,15 +251,135 @@ workflow é carregado, mas **nenhum nó ou aresta é modelado**.
 | `EditorCanvas` | `components/editor/editor-canvas.tsx` | `ReactFlow` com `nodes = []`/`edges = []`, `fitView`, `Background` (dots) e `Controls` (labels PT-BR) |
 | `NodeLibrary` | `components/editor/node-library.tsx` | **placeholder** — drawer `< lg` (Escape, backdrop e foco devolvido ao toggle) e coluna estática de 280px em `≥ lg` |
 
-- **Canvas vazio por design**: `EMPTY_NODES`/`EMPTY_EDGES` são constantes fora do
+- **Canvas vazio por design (Prompt 11)**: os literais `[]` ficavam fora do
   render — um literal `[]` novo a cada render faria o React Flow ressincronizar
-  o store infinitamente. `fitView` é seguro sem nós (`fitViewport` retorna cedo
+  o store infinitamente. Hoje o estado vive em `useNodesState`/`useEdgesState`
+  (Prompt 12); `fitView` continua seguro sem nós (`fitViewport` retorna cedo
   com conjunto vazio).
-- **Sem gráfico persistido**: o editor só lê `name`/`description` do workflow para
-  o cabeçalho; nós, edges, conexões, configuração, validação e engine **não** fazem
-  parte desta etapa (próximos prompts).
-- **Biblioteca honesta**: nenhum nó de exemplo é exibido — o placeholder diz que a
-  paleta de componentes ainda não existe.
+- **Sem gráfico persistido (continua verdadeiro)**: o editor só lê
+  `name`/`description` do workflow para o cabeçalho; nós, edges e conexões
+  existem **apenas em memória** (Prompt 12), enquanto **configuração,
+  persistência, validação completa e engine** seguem para os próximos prompts.
+- **Biblioteca honesta**: no Prompt 11 nenhum nó de exemplo era exibido — o
+  placeholder dizia que a paleta de componentes ainda não existia; no Prompt 12
+  os 4 tipos viraram botões funcionais (ver seção seguinte).
+
+## Editor visual — nodes e conexões (Prompt 12)
+
+Continuação direta da fundação: o editor em `/workflows/[id]/editor` ganhou a
+**primeira camada interativa** — nodes e conexões — **exclusivamente em
+memória**. Os quatro tipos são **blocos visuais**: não há disparo manual,
+endpoint webhook, chamada HTTP real, condição executável, configuração nem
+credenciais.
+
+### Catálogo de nodes (`flow-node-types.ts`)
+
+| Tipo (rótulo PT-BR) | `node.type` estável | Categoria | Handle(s) |
+|---|---|---|---|
+| Gatilho Manual | `manualTrigger` | `trigger` | apenas saída (`out`) |
+| Gatilho Webhook | `webhookTrigger` | `trigger` | apenas saída (`out`) |
+| Requisição HTTP | `httpRequest` | `action` | entrada (`in`) + saída (`out`) |
+| Condição | `condition` | `logic` | entrada (`in`) + saída (`out`) |
+
+- `node.type` é o **id estável** gravado no grafo — nunca deve ser renomeado
+  depois que um workflow passar a referenciá-lo.
+- **Regra de handles**: gatilhos (`trigger`) expõem **apenas saída**; HTTP e
+  condição expõem **entrada + saída**. Os handles são as constantes
+  `HANDLE_IN = "in"` / `HANDLE_OUT = "out"`, gravados na aresta
+  (`sourceHandle`/`targetHandle`) e comparados na validação de conexão.
+- A distinção entre tipos **nunca depende só de cor**: sempre há **ícone +
+  rótulo de texto** (cor é pista secundária) e a aresta selecionada ganha
+  **espessura além da cor**.
+- `condition` tem **uma** saída (`out`): os branches true/false só chegam numa
+  etapa posterior (Prompt 15+), então a semântica de bifurcação não é
+  representada aqui.
+
+### Biblioteca funcional (`node-library.tsx`)
+
+- Os 4 tipos são **botões acessíveis por teclado** com `aria-label`
+  `Adicionar <tipo>` (ex.: "Adicionar Gatilho Manual") e alvos ≥ 44px.
+- Clicar adiciona o node ao canvas na próxima vaga da grade (`nextNodePosition`),
+  já selecionado.
+- **Sem drag-and-drop** da biblioteca e **sem adição automática** ao abrir o
+  editor.
+- Comportamento do Prompt 11 preservado: **drawer em telas `< lg`** (Escape,
+  backdrop, foco devolvido ao toggle) e **coluna estática em `≥ lg`**.
+
+### Regras locais de conexão (`flow-rules.ts` — funções puras)
+
+Aplicadas em `isValidConnection` (feedback durante o gesto) e em `onConnect`
+(confirmação):
+
+1. **Sem self-loop** — um nó não conecta a ele mesmo.
+2. **Sem conexão duplicada** — comparada pelos **campos** (source/target +
+   handles), nunca pelo id da aresta.
+3. **Sem conexão entrando em gatilho** — gatilhos não recebem conexões de
+   entrada.
+4. **Nós de origem/destino precisam existir** no canvas.
+5. **Tipo desconhecido é rejeitado** — guard `Object.hasOwn(FLOW_NODE_CATALOG,
+   …)` (narrowing em runtime, sem cast; cobre chaves herdadas de
+   `Object.prototype`).
+6. **Matriz de compatibilidade** (`CONNECTION_COMPATIBILITY`) — gatilhos só
+   conectam a `httpRequest`/`condition`; ausência no mapa rejeita.
+7. **IDs de edge únicos e determinísticos** — `createEdgeId` monta
+   `e_{source}_{sourceHandle}_{target}_{targetHandle}`; o mesmo par origem/
+   destino gera sempre o mesmo id.
+
+A recusa durante o gesto vira **texto PT-BR** no fim da conexão (`onConnectEnd`).
+
+### Remoção
+
+- Botão **"Remover"** explícito na barra do workspace — **desabilitado sem
+  seleção**.
+- Tecla **`Delete`** com o foco no canvas (`deleteKeyCode={["Delete"]}`;
+  `Backspace` fica livre para texto).
+- Ao remover, as **edges incidentes são apagadas junto** (nos dois sentidos) e o
+  **foco volta para o canvas**, com anúncio via `role="status"`/`aria-live`
+  (`describeRemoval`, contado **por ação** do usuário — ex.: "Nó removido (1
+  conexão removida)").
+
+### Estado em memória (sem persistência)
+
+- Estado gerido por `useNodesState`/`useEdgesState` do XYFlow — **nada** vai para
+  `localStorage`/`sessionStorage`, **não há autosave** e **nenhuma graph API**.
+- Ao **recarregar a página o canvas volta vazio** (`createInitialGraph`).
+- O aviso **"Alterações nesta etapa não são salvas."** fica visível na barra do
+  workspace (`role="status"`, `aria-live="polite"`).
+- Red-bridge: os testes cobrem explicitamente a **ausência** de persistência e
+  de rede no editor.
+
+### Arquivos desta etapa
+
+| Arquivo | Papel |
+|---|---|
+| `flow-node-types.ts` | catálogo dos 4 tipos, handles, gatilhos e matriz de compatibilidade |
+| `flow-rules.ts` | funções puras: `createNode` (id via `crypto.randomUUID`), `nextNodePosition`, `createEdgeId`, `validateConnection`, `removeElements`, `describeRemoval`, `createInitialGraph` |
+| `flow-rules.test.ts` | 27 testes das regras (Node puro, sem React/DOM) |
+| `node-components.tsx` | componentes de node (ícone + texto) e mapa `nodeTypes` |
+
+Modificados: `editor-canvas.tsx` (`nodeTypes`, `isValidConnection`,
+`deleteKeyCode`), `editor-workspace.tsx` (`useNodesState`/`useEdgesState`,
+`onConnect`, botão **Remover**, aviso de não salvas, foco/announce após
+remoção), `node-library.tsx` (biblioteca funcional) e `editor-flow.css`
+(estilos dos nodes + `focus-visible` próprio).
+
+### Acessibilidade
+
+- `aria-label` "Adicionar …" em cada botão da biblioteca;
+  `aria-label="Canvas do editor de workflow"` no canvas.
+- `role="status"`/`aria-live` para mensagens de remoção e para o aviso de
+  alterações não salvas.
+- `focus-visible` dos nodes: o reset da lib apaga o outline global, então o
+  editor o redefine com **especificidade documentada no próprio CSS**.
+- Distinção de nós por **ícone + texto** (nunca só cor); aresta selecionada
+  destacada por espessura além da cor.
+
+### Escopo que NÃO entra nesta etapa
+
+Configuração de nodes, formulários, credenciais, persistência do grafo, graph
+API, validação completa do workflow (Prompt 15), engine/execução e
+publicação/ativação pelo editor. **O backend não foi alterado** e **nenhuma
+migration nova** foi criada.
 
 ## Server vs Client Components (boundary)
 
@@ -305,7 +431,7 @@ sem formulário e sem armazenamento de segredo. A API de credenciais existe no s
 | `/dashboard` | Visão geral com **dados reais** | **Conectada à API** — total via `totalElements` + recentes |
 | `/workflows` | Lista paginada + criar/editar/excluir | **Conectada à API** (CRUD completo) |
 | `/workflows/[id]` | Detalhe do workflow (ação **Abrir editor**) | **Conectada à API** (404/409 tratados) |
-| `/workflows/[id]/editor` | Editor visual (base) | **Implementada** — canvas XYFlow vazio + `Node Library` placeholder; **sem** nós/edges |
+| `/workflows/[id]/editor` | Editor visual (nodes + conexões) | **Implementada** — canvas XYFlow com os 4 tipos de node e conexões **em memória** (sem persistência: recarregar zera) |
 | `/executions` | Histórico | **Placeholder** — `EmptyState` (backend não expõe API de execuções) |
 | `/credentials` | Gestão de segredos | **Placeholder estrutural** — `EmptyState`, sem chamada de API (ver seção “Credenciais”) |
 | `/settings` | Configurações | **Placeholder** — `EmptyState` |
@@ -314,8 +440,10 @@ sem formulário e sem armazenamento de segredo. A API de credenciais existe no s
 - **Dashboard, Workflows e detalhe não são placeholders**: exibem dados reais da API.
   As rotas ainda sem backend (`/executions`, `/credentials`, `/settings`) exibem
   `EmptyState` honesto — **sem dados simulados**.
-- O **editor** (`/workflows/[id]/editor`) carrega o workflow real, mas o canvas é
-  ainda uma **base vazia** — sem nós, edges ou persistência de grafo.
+- O **editor** (`/workflows/[id]/editor`) carrega o workflow real e agora modela
+  **nodes e conexões em memória** (Prompt 12) — mas **não persiste** o grafo:
+  recarregar a página volta ao canvas vazio e o aviso "Alterações nesta etapa
+  não são salvas." permanece visível.
 
 ## Environment
 
@@ -334,11 +462,14 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 
 ## Limitações Atuais
 
-1. **Editor visual apenas como base** — canvas XYFlow vazio (`nodes = []`,
-   `edges = []`) com `Controls`, `Background` e `Node Library` placeholder; rota
-   `/workflows/[id]/editor` e ação **Abrir editor** no detalhe. Ainda **não
-   existem**: nós, edges, conexões, configuração, persistência do grafo, validação
-   e engine de execução (próximos prompts); o CRUD segue cobrindo apenas
+1. **Editor visual com nodes e conexões em memória** — canvas XYFlow com os 4
+   tipos de node (gatilhos manual/webhook, requisição HTTP, condição),
+   biblioteca funcional por botão, conexões validadas localmente e remoção por
+   botão **Remover**/tecla `Delete` — **tudo apenas em memória** (sem
+   `localStorage`/`sessionStorage`, sem autosave, sem graph API); recarregar a
+   página zera o canvas. Ainda **não existem**: configuração de nodes,
+   persistência do grafo, validação completa do workflow, engine de execução e
+   publicação/ativação (próximos prompts); o CRUD segue cobrindo apenas
    `name`/`description`/`status`
 2. **Sem histórico de execuções** — `/executions` é placeholder (o backend ainda não expõe API)
 3. **Sem métricas agregadas no dashboard** — o backend não devolve contagens por status
@@ -346,6 +477,14 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 4. **Sem WebSocket/Realtime** — não há atualizações ao vivo
 5. **Lighthouse autenticado não executado** — exige sessão válida + backend no ar
 6. **Sem testes E2E formais** — validação visual feita via Playwright ad-hoc
+7. **Validação visual apenas parcial (Prompt 12)** — confirmado **no navegador**:
+   editor carregado, canvas inicialmente vazio, biblioteca com os 4 tipos,
+   adição dos 4 nodes, seleção de node, botão **Remover** habilitado com
+   seleção e aviso "Alterações nesta etapa não são salvas." visível. **Não
+   observado em tela** (coberto por testes unitários + revisão de código):
+   movimentação de nodes, criação de conexões pelo canvas, bloqueio visual de
+   self-loop/duplicidade/entrada em gatilho, remoção de edges e nodes pela UI e
+   responsividade
 
 ## Dívidas Técnicas Conhecidas
 
@@ -365,6 +504,17 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
    de estado fora do router
 
 ## Validações Realizadas
+
+### Prompt 12/26 (nodes + conexões do editor)
+
+| Check | Comando | Resultado |
+|-------|---------|-----------|
+| Lint | `npm run lint` | ✅ exit 0 |
+| TypeScript | `npx tsc --noEmit` | ✅ exit 0 |
+| Testes unitários | `npm test` (Vitest) | ✅ 64 testes, 0 falhas |
+| Build | `npm run build` | ✅ exit 0 |
+| Revisão técnica (Reviewer) | — | ✅ APROVADO (0 BLOCKER / 0 MAJOR / 0 MINOR — 3 MINOR anteriores corrigidos) |
+| Validação visual (Playwright) | — | ⏳ **PARCIAL** — **confirmado no navegador**: editor carregado, canvas inicialmente vazio, biblioteca com os 4 tipos, adição dos 4 nodes, seleção de node, botão **Remover** habilitado com seleção, aviso "Alterações nesta etapa não são salvas." visível. **Não verificado em navegador** (coberto por testes unitários + revisão de código): movimentação de nodes, criação de conexões pelo canvas, bloqueio visual de self-loop/duplicidade/entrada em gatilho, remoção de edges e nodes pela UI, responsividade |
 
 ### Prompt 11/26 (base do editor visual)
 
@@ -404,7 +554,12 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 
 - Config: `frontend/vitest.config.mts` — `environment: "node"`, alias `@/*` igual ao tsconfig
   e `NEXT_PUBLIC_API_URL=http://api.test` injetada (nenhuma chamada real de rede).
-- Escopo: `lib/**/*.test.ts` — `client.test.ts`, `errors.test.ts`, `token.test.ts`, `date.test.ts`.
+- Escopo: `lib/**/*.test.ts` — `client.test.ts`, `errors.test.ts`, `token.test.ts`,
+  `date.test.ts` — **e** `components/editor/flow-rules.test.ts` (regras do editor:
+  ids únicos, criação, conexão válida, self-loop, duplicidade, gatilho sem
+  entrada, remoção com edges incidentes nos dois sentidos, estado inicial vazio e
+  red-bridge de ausência de persistência/rede).
+- Total: **64 testes** (37 anteriores + 27 novos do Prompt 12).
 - Comando: `npm test` (equivale a `vitest run`).
 
 ## Critérios de Aceite — Prompt 10/26

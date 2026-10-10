@@ -20,4 +20,41 @@
   --xy-controls-button-background-color-default: var(--surface);
   --xy-controls-button-background-color-hover-default: var(--surface-raised);
   --xy-controls-button-border-color-default: var(--border);
+
+  /* Arestas: cinza legível no fundo quase preto (em vez do #3e3e3e) e accent
+     quando selecionada/focada (a lib aplica esta variável nos dois estados). */
+  --xy-edge-stroke-default: var(--text-muted);
+  --xy-edge-stroke-selected-default: var(--accent);
+  --xy-connectionline-stroke-default: var(--accent);
+
+  /* Handles de conexão em accent com a borda do próprio fundo do canvas. */
+  --xy-handle-background-color-default: var(--accent);
+  --xy-handle-border-color-default: var(--background);
+}
+
+/* Handles maiores que os 6px da lib: alvo de apontar mais fácil num canvas
+   denso. Só geometria — as cores vêm das variáveis acima. */
+.react-flow.dark .react-flow__handle {
+  width: 9px;
+  height: 9px;
+  min-width: 9px;
+  min-height: 9px;
+}
+
+/* Aresta selecionada/focada mais espessa: cor sozinha é pista frágil. */
+.react-flow.dark .react-flow__edge.selected .react-flow__edge-path,
+.react-flow.dark .react-flow__edge.selectable:focus .react-flow__edge-path,
+.react-flow.dark .react-flow__edge.selectable:focus-visible .react-flow__edge-path {
+  stroke-width: 2;
+}
+
+/*
+ * A lib anula o outline de `.react-flow__node.selectable:focus-visible`; o
+ * `*:focus-visible` global do `app/globals.css` vive em `@layer base` e camada
+ * não vence regra sem camada. Nó focado pelo teclado precisa de indicador
+ * próprio — esta regra é mais específica que a da lib e vem depois dela.
+ */
+.react-flow.dark .react-flow__node:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
 }
