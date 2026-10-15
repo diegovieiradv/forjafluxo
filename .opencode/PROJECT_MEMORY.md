@@ -2,7 +2,7 @@
 
 ## Visão técnica atual
 
-- Projeto FlowForge — série de 26 prompts; **Prompt 13 de 26 implementado (alterações no working tree, aguardando commit)**; Prompt 12 commitado (`17228f1`); HEAD verificado em `58714be` (`chore: ignore playwright mcp artifacts`); verificar `git status` antes de assumir o estado do repositório.
+- Projeto FlowForge — série de 26 prompts; **Prompt 14 de 26 implementado (alterações no working tree, aguardando commit `feat: persist workflow graph`)**; Prompt 13 commitado (`15fc193 feat: add workflow node configuration`); HEAD verificado em `15fc193`; verificar `git status` antes de assumir o estado do repositório.
 - Monorepo com dois apps (frontend/backend) e infra local via Docker Compose.
 
 ## Stack e arquitetura
@@ -87,7 +87,7 @@
   - **Validação visual Playwright PARCIAL**: confirmados no navegador editor carregado, canvas inicialmente vazio, biblioteca com os 4 tipos, adição dos 4 nodes, seleção, botão "Remover" habilitado com seleção e aviso "Alterações nesta etapa não são salvas." visível; **não verificados em tela** (cobertos por testes unitários + revisão de código): movimentação de nodes, criação de conexões pelo canvas, bloqueios visuais de self-loop/duplicidade/entrada em gatilho, remoção de edges/nodes pela UI e responsividade.
   - **Backend não alterado; nenhuma migration nova.** Documentação atualizada: `docs/frontend.md`, `frontend/README.md`, `README.md`.
   - **Seguem NÃO implementados**: configuração de nodes **agora existe em memória (Prompt 13)**; **persistência do grafo (Prompt 14)**, **validação global (Prompt 15)** e **engine (prompts finais)** seguem não implementados.
-- **Prompt 13 (painel de configuração local dos nodes) implementado — alterações no working tree, aguardando commit** (HEAD ainda em `58714be`).
+- **Prompt 13 (painel de configuração local dos nodes) concluído e commitado — `15fc193` (`feat: add workflow node configuration`).**
   - Painel de configuração local dos **4 tipos de nodes**, tudo **em memória** (mesmo estado `useNodesState` do Prompt 12).
   - **Decisões técnicas**:
     - `FlowNodeData` é uma **union discriminada por `type`** (`label` + campos específicos por tipo).
@@ -119,3 +119,17 @@
 ## Decisões substituídas
 
 - Nenhuma registrada até o momento.
+
+## Prompt 14 — Persistência do grafo (Graph Persistence)
+
+- Prompt 14: Graph Persistence (retomado após interrupção no Gate 12, Gate 13 ainda pendente).
+- Contratos REST implementados: endpoints para salvar e recarregar grafo (nodes, edges, posições, configurações).
+- Persistência: nodes, edges, posições e configurações no grafo do workflow.
+- Estratégia de versionamento DRAFT para versões não ativas.
+- Proteção de ownership (verificação de usuário antes de salvar).
+- Validações e tratamento de erros (JSON malformado, grafo vazio, conflito de versão).
+- Testes: Backend 131/131 aprovados; Frontend 113/113 aprovados.
+- Validação funcional: salvar e recarregar confirmados no navegador.
+- Limitação observada: criação da conexão entre nodes ocorre via callback no teste automatizado, sem confirmação visual do arraste manual (drag manual não verificado em Playwright).
+- Nenhum push ou deploy realizado.
+- Estado final: Gate 12 (memória) concluído; Gate 13 (commit) em andamento; commit final esperado: `feat: persist workflow graph` na branch master.

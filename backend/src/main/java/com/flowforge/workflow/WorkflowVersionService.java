@@ -1,14 +1,25 @@
 package com.flowforge.workflow;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.flowforge.auth.exception.ResourceNotFoundException;
 import com.flowforge.auth.security.CurrentUser;
 import com.flowforge.domain.enums.WorkflowVersionStatus;
+import com.flowforge.domain.model.Connection;
+import com.flowforge.domain.model.Node;
 import com.flowforge.domain.model.Workflow;
 import com.flowforge.domain.model.WorkflowVersion;
+import com.flowforge.domain.repository.ConnectionRepository;
+import com.flowforge.domain.repository.NodeRepository;
 import com.flowforge.domain.repository.WorkflowRepository;
 import com.flowforge.domain.repository.WorkflowVersionRepository;
+import com.flowforge.workflow.dto.ConnectionDTO;
+import com.flowforge.workflow.dto.NodeDTO;
+import com.flowforge.workflow.dto.WorkflowVersionGraphDataDTO;
 import com.flowforge.workflow.dto.WorkflowVersionResponse;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -33,11 +44,17 @@ import org.springframework.transaction.annotation.Transactional;
  * <i>individual</i> da versão. Restrições de vigência, arquivamento automático
  * ou "uma versão ativa por workflow" ficam para prompts posteriores.
  *
- * <p><b>Histórico imutável por contrato.</b> Não há endpoint de edição de
- * versão e não há DELETE de versão: dados de uma versão não são alterados nem
- * removidos pela API (a única remoção é a exclusão do workflow, em cascata).
- * Nenhuma transição além de {@code DRAFT → ACTIVE} existe — ACTIVE não volta
- * para DRAFT.
+ * <p><b>Metadados de versão imutáveis por contrato.</b> Não há edição de
+ * número/status de versão e não há DELETE de versão: a única remoção é a
+ * exclusão do workflow, em cascata. Nenhuma transição além de
+ * {@code DRAFT → ACTIVE} existe — ACTIVE não volta para DRAFT.
+ *
+ * <p><b>Grafo editável só em DRAFT.</b> Nós e conexões de uma versão são
+ * lidos/gravados via {@link #getGraphData}/{@link #saveGraphData}, mas a gravação
+ * é exclusiva de versões {@code DRAFT}: um ACTIVE/ARCHIVED tem o grafo congelado
+ * ({@link WorkflowVersionNotEditableException} — 409; histórico publicado é
+ * imutável). Payload inválido (mismatch de versão, dados inconsistentes) →
+ * {@link InvalidGraphDataException} (400).
  *
  * <p><b>Ownership (cadeia completa).</b> Toda leitura/mutação percorre
  * {@code workflow (filtro user_id) → workflow_version (filtro workflow_id)}.
@@ -53,15 +70,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WorkflowVersionService {
 
+    /** Limite das colunas VARCHAR(100) de node_key/node_type — validado antes do persist. */
+    private static final int MAX_GRAPH_TEXT_LENGTH = 100;
+
     private final WorkflowRepository workflowRepository;
     private final WorkflowVersionRepository workflowVersionRepository;
+    private final NodeRepository nodeRepository;
+    private final ConnectionRepository connectionRepository;
     private final CurrentUser currentUser;
 
     public WorkflowVersionService(WorkflowRepository workflowRepository,
             WorkflowVersionRepository workflowVersionRepository,
+            NodeRepository nodeRepository,
+            ConnectionRepository connectionRepository,
             CurrentUser currentUser) {
         this.workflowRepository = workflowRepository;
         this.workflowVersionRepository = workflowVersionRepository;
+        this.nodeRepository = nodeRepository;
+        this.connectionRepository = connectionRepository;
         this.currentUser = currentUser;
     }
 
@@ -133,6 +159,224 @@ public class WorkflowVersionService {
         // flush aqui dentro: @PreUpdate roda antes do mapeamento → updatedAt coerente na resposta
         workflowVersionRepository.flush();
         return WorkflowVersionResponse.from(version);
+    }
+
+    /**
+     * Recupera os dados completos do grafo (nós e conexões) para uma versão de workflow.
+     * Valida a ownership antes de retornar os dados.
+     */
+    @Transactional(readOnly = true)
+    public WorkflowVersionGraphDataDTO getGraphData(UUID workflowId, UUID versionId) {
+        WorkflowVersion version = findOwnedVersion(workflowId, versionId);
+        
+        // Busca todos os nós da versão
+        List<Node> nodes = nodeRepository.findByWorkflowVersion_Id(version.getId());
+        List<NodeDTO> nodeDTOs = nodes.stream()
+                .map(node -> new NodeDTO(
+                        node.getId(),
+                        node.getNodeKey(),
+                        node.getNodeType(),
+                        node.getPositionX(),
+                        node.getPositionY(),
+                        node.getConfig()))
+                .collect(Collectors.toList());
+        
+        // Busca todas as conexões da versão
+        List<Connection> connections = connectionRepository.findByWorkflowVersionId(version.getId());
+        List<ConnectionDTO> connectionDTOs = connections.stream()
+                .map(connection -> new ConnectionDTO(
+                        connection.getId(),
+                        connection.getWorkflowVersionId(),
+                        connection.getSourceNodeId(),
+                        connection.getTargetNodeId(),
+                        connection.getSourceHandle(),
+                        connection.getTargetHandle(),
+                        connection.getMetadata()))
+                .collect(Collectors.toList());
+        
+        return new WorkflowVersionGraphDataDTO(version.getId(), nodeDTOs, connectionDTOs);
+    }
+
+    /**
+     * Salva os dados completos do grafo (nós e conexões) para uma versão de workflow.
+     * Substitui completamente os dados existentes por novos dados (delete + reinsert,
+     * na ordem: conexões → nós → nós → conexões).
+     *
+     * <p>Restrições: a versão precisa ser {@code DRAFT} (saiu do estado →
+     * {@link WorkflowVersionNotEditableException}, 409) e o
+     * {@code workflowVersionId} do body precisa bater com o da URL (mismatch →
+     * {@link InvalidGraphDataException}, 400). Os ids vindos do cliente são
+     * preservados no persist — conexões referenciam nós por UUID puro, então
+     * trocar os ids quebraria o grafo.
+     *
+     * @return o grafo recém-gravado, relido do banco após o flush
+     */
+    @Transactional
+    public WorkflowVersionGraphDataDTO saveGraphData(UUID workflowId, UUID versionId, WorkflowVersionGraphDataDTO graphData) {
+        // Valida ownership
+        WorkflowVersion version = findOwnedVersion(workflowId, versionId);
+
+        // Somente DRAFT é editável: versão publicada/arquivada não aceita novo grafo.
+        // Conflito de ESTADO (a versão mudou depois que o editor a abriu) → 409.
+        if (version.getStatus() != WorkflowVersionStatus.DRAFT) {
+            throw new WorkflowVersionNotEditableException();
+        }
+
+        // Valida que o workflowVersionId no DTO corresponde ao solicitado → 400
+        if (!version.getId().equals(graphData.workflowVersionId())) {
+            throw new InvalidGraphDataException(
+                    "workflowVersionId in graph data does not match the requested version");
+        }
+
+        // Valida integridade dos dados → 400
+        validateGraphData(graphData);
+
+        // Remove todos os nós e conexões existentes para esta versão
+        connectionRepository.deleteByWorkflowVersionId(version.getId());
+        nodeRepository.deleteByWorkflowVersion_Id(version.getId());
+        // Os DELETEs precisam bater no banco antes dos INSERTs com os mesmos ids:
+        // no mesmo flush o Hibernate agenda inserts antes de deletes, o que violaria a PK.
+        connectionRepository.flush();
+
+        // Salva todos os nós (id do cliente preservado quando presente)
+        List<Node> nodesToSave = graphData.nodes().stream()
+                .map(nodeDTO -> {
+                    Node node = new Node();
+                    if (nodeDTO.id() != null) {
+                        node.assignId(nodeDTO.id());
+                    }
+                    node.setWorkflowVersion(version);
+                    node.setNodeKey(nodeDTO.nodeKey());
+                    node.setNodeType(nodeDTO.nodeType());
+                    node.setPositionX(nodeDTO.positionX());
+                    node.setPositionY(nodeDTO.positionY());
+                    node.setConfig(nodeDTO.config());
+                    return node;
+                })
+                .collect(Collectors.toList());
+        nodeRepository.saveAll(nodesToSave);
+        // As conexões não têm associação JPA com os nós (FKs compostas de UUID puro),
+        // então o Hibernate não deduz a ordem dos INSERTs: os nodes precisam estar
+        // no banco ANTES das connections que os referenciam.
+        nodeRepository.flush();
+
+        // Salva todas as conexões (id do cliente preservado quando presente)
+        List<Connection> connectionsToSave = graphData.connections().stream()
+                .map(connectionDTO -> {
+                    Connection connection = new Connection();
+                    if (connectionDTO.id() != null) {
+                        connection.assignId(connectionDTO.id());
+                    }
+                    // versão dona vem do servidor: as FKs compostas
+                    // (workflow_version_id, source/target_node_id) exigem a mesma versão dos nós
+                    connection.setWorkflowVersionId(version.getId());
+                    connection.setSourceNodeId(connectionDTO.sourceNodeId());
+                    connection.setTargetNodeId(connectionDTO.targetNodeId());
+                    connection.setSourceHandle(connectionDTO.sourceHandle());
+                    connection.setTargetHandle(connectionDTO.targetHandle());
+                    connection.setMetadata(connectionDTO.metadata());
+                    return connection;
+                })
+                .collect(Collectors.toList());
+        connectionRepository.saveAll(connectionsToSave);
+
+        // Materializa os INSERTs antes da leitura de retorno
+        connectionRepository.flush();
+
+        // Retorna o estado persistido (ids preservados do cliente; nulos ganham id do banco)
+        return getGraphData(workflowId, versionId);
+    }
+
+    /**
+     * Valida a integridade dos dados do grafo → {@link InvalidGraphDataException} (400).
+     * Verifica:
+     * - Listas de nós/conexões presentes e sem elementos {@code null}
+     * - {@code nodeKey}/{@code nodeType} não-nulos, não-brancos e dentro do limite
+     *   da coluna ({@value #MAX_GRAPH_TEXT_LENGTH})
+     * - Não há chaves de nós duplicadas
+     * - Não há ids de nós duplicados
+     * - Não há ids de conexão duplicados (ids nulos são aceitos: o servidor gera)
+     * - Todas as referências de nós nas conexões existem
+     * - Não há self-loops
+     *
+     * <p>Checagens defensivas além das constraints do banco: nulo/branco/duplicata
+     * que passasse aqui viraria {@code DataIntegrityViolationException} → 500 na
+     * gravação. Toda rejeição é erro do PEDIDO, nunca do servidor.
+     *
+     * <p>Visibilidade de pacote (não {@code private}) para permitir teste unitário
+     * direto, sem Spring context.
+     */
+    void validateGraphData(WorkflowVersionGraphDataDTO graphData) {
+        if (graphData == null || graphData.nodes() == null || graphData.connections() == null) {
+            throw new InvalidGraphDataException("Graph data must include nodes and connections");
+        }
+
+        // Elementos das listas precisam existir: um null estouraria NPE (→500) no mapping
+        for (NodeDTO node : graphData.nodes()) {
+            if (node == null) {
+                throw new InvalidGraphDataException("Graph data must not contain null nodes");
+            }
+            validateGraphNodeText(node);
+        }
+        for (ConnectionDTO connection : graphData.connections()) {
+            if (connection == null) {
+                throw new InvalidGraphDataException("Graph data must not contain null connections");
+            }
+        }
+
+        // Valida duplicidade de chaves de nós
+        var nodeKeys = graphData.nodes().stream()
+                .map(NodeDTO::nodeKey)
+                .collect(Collectors.toSet());
+        if (nodeKeys.size() != graphData.nodes().size()) {
+            throw new InvalidGraphDataException("Duplicate node keys found in graph data");
+        }
+
+        // Mapa de ids de nós válidos para lookup rápido (ids nulos são aceitos:
+        // recebem id gerado pelo servidor e não podem ser referenciados)
+        var validNodeIds = graphData.nodes().stream()
+                .filter(node -> node.id() != null)
+                .collect(Collectors.toMap(
+                        NodeDTO::id,
+                        node -> node,
+                        (existing, replacement) -> { throw new InvalidGraphDataException("Duplicate node IDs found in graph data"); }));
+
+        // Ids de conexão únicos entre si (id nulo ganha UUID do servidor no persist;
+        // dois ids não-nulos iguais violariam a PK → 500 se passassem aqui)
+        Set<UUID> connectionIds = new HashSet<>();
+        for (ConnectionDTO connection : graphData.connections()) {
+            if (connection.id() != null && !connectionIds.add(connection.id())) {
+                throw new InvalidGraphDataException("Duplicate connection IDs found in graph data");
+            }
+
+            if (!validNodeIds.containsKey(connection.sourceNodeId())) {
+                throw new InvalidGraphDataException("Source node ID " + connection.sourceNodeId() + " does not exist in graph data");
+            }
+            if (!validNodeIds.containsKey(connection.targetNodeId())) {
+                throw new InvalidGraphDataException("Target node ID " + connection.targetNodeId() + " does not exist in graph data");
+            }
+
+            // Valida não auto-loop (embora isso também seja verificado pelo banco)
+            if (connection.sourceNodeId().equals(connection.targetNodeId())) {
+                throw new InvalidGraphDataException("Self-loop connections are not allowed");
+            }
+        }
+    }
+
+    /** {@code nodeKey}/{@code nodeType} obrigatórios e dentro do limite das colunas (VARCHAR 100). */
+    private static void validateGraphNodeText(NodeDTO node) {
+        if (isBlankOrTooLong(node.nodeKey())) {
+            throw new InvalidGraphDataException("Node key must be present and at most "
+                    + MAX_GRAPH_TEXT_LENGTH + " characters");
+        }
+        if (isBlankOrTooLong(node.nodeType())) {
+            throw new InvalidGraphDataException("Node type must be present and at most "
+                    + MAX_GRAPH_TEXT_LENGTH + " characters");
+        }
+    }
+
+    private static boolean isBlankOrTooLong(String value) {
+        return value == null || value.isBlank() || value.length() > MAX_GRAPH_TEXT_LENGTH;
     }
 
     /**

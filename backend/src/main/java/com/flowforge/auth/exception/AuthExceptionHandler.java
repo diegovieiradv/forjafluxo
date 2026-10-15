@@ -2,9 +2,11 @@ package com.flowforge.auth.exception;
 
 import java.util.stream.Collectors;
 
+import com.flowforge.workflow.InvalidGraphDataException;
 import com.flowforge.workflow.WorkflowHasExecutionsException;
 import com.flowforge.workflow.WorkflowVersionAlreadyPublishedException;
 import com.flowforge.workflow.WorkflowVersionConflictException;
+import com.flowforge.workflow.WorkflowVersionNotEditableException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +65,18 @@ public class AuthExceptionHandler {
     @ExceptionHandler(WorkflowVersionConflictException.class)
     public ResponseEntity<ApiError> handleWorkflowVersionConflict(WorkflowVersionConflictException ex) {
         return error(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** 409: save do grafo em versão que saiu de DRAFT — conflito de estado, mensagem genérica fixa. */
+    @ExceptionHandler(WorkflowVersionNotEditableException.class)
+    public ResponseEntity<ApiError> handleWorkflowVersionNotEditable(WorkflowVersionNotEditableException ex) {
+        return error(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** 400: payload de grafo rejeitado pela validação (mismatch de versão, dados inconsistentes). */
+    @ExceptionHandler(InvalidGraphDataException.class)
+    public ResponseEntity<ApiError> handleInvalidGraphData(InvalidGraphDataException ex) {
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)

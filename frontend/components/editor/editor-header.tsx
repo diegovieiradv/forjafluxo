@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Blocks, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Blocks, Save, SlidersHorizontal } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 interface EditorHeaderProps {
@@ -8,6 +8,15 @@ interface EditorHeaderProps {
   description: string;
   /** Detalhe do workflow carregado; lista ainda não há workflow. */
   backHref: string;
+  /**
+   * Presente quando o grafo está carregado e pode ser salvo. Ausente = editor
+   * ainda não montado (carregando/erro), então o botão Some da tela.
+   */
+  onSave?: () => void;
+  /** Habilita o Salvar: há alterações pendentes e nenhuma gravação em andamento. */
+  canSave?: boolean;
+  /** Gravação em andamento: o rótulo vira "Salvando…". */
+  saving?: boolean;
   /** O toggle só existe quando há editor aberto (a biblioteca é o drawer < lg). */
   showLibraryToggle: boolean;
   libraryOpen: boolean;
@@ -28,6 +37,9 @@ export function EditorHeader({
   title,
   description,
   backHref,
+  onSave,
+  canSave = false,
+  saving = false,
   showLibraryToggle,
   libraryOpen,
   onToggleLibrary,
@@ -50,6 +62,12 @@ export function EditorHeader({
           <ArrowLeft aria-hidden="true" className="h-4 w-4" />
           Voltar
         </Link>
+        {onSave ? (
+          <Button variant="primary" size="sm" onClick={onSave} disabled={!canSave}>
+            <Save aria-hidden="true" className="h-4 w-4" />
+            {saving ? "Salvando…" : "Salvar"}
+          </Button>
+        ) : null}
         {showLibraryToggle ? (
           <Button
             variant="ghost"

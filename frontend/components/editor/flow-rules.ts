@@ -23,8 +23,8 @@ import {
  * Regras do grafo em FUNÇÕES PURAS: sem React, sem DOM, sem storage, sem rede.
  *
  * Manter a lógica separada dos componentes permite testar as regras em Node puro
- * (o ambiente de teste do projeto não tem jsdom) e garante que o editor nunca
- * dependa de uma API que ainda não existe.
+ * (o ambiente de teste do projeto não tem jsdom). A rede e a serialização do
+ * grafo vivem em `lib/api/endpoints` e `graph-persistence.ts` — nunca aqui.
  */
 
 /**
@@ -77,6 +77,11 @@ export function nextNodePosition(count: number): XYPosition {
  * Id determinístico para uma conexão: o mesmo par origem/destino sempre gera o
  * mesmo id, o que dá detecção de duplicidade barata e estável entre renders.
  * Handles nulos viram string vazia para manter o formato único.
+ *
+ * O canvas já NÃO usa este formato para arestas novas: `handleConnect` gera
+ * `crypto.randomUUID()`, porque o backend guarda os ids como UUID. A função
+ * permanece como utilitário determinístico (testado) — a duplicidade de
+ * conexão é rejeitada pelos campos em `validateConnection`, não pelo id.
  */
 export function createEdgeId(
   source: string,

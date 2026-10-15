@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   addEdge,
   useEdgesState,
@@ -12,13 +12,13 @@ import {
   type OnConnectEnd,
 } from "@xyflow/react";
 import { Trash2 } from "lucide-react";
+import { saveGraph } from "@/lib/api/endpoints";
+import { toFriendlyError } from "@/lib/api/errors";
 import { Button } from "@/components/ui/button";
 import { EditorCanvas } from "./editor-canvas";
 import { NodeLibrary } from "./node-library";
 import { NodePropertiesPanel } from "./node-properties-panel";
 import {
-  createEdgeId,
-  createInitialGraph,
   createNode,
   describeRemoval,
   nextNodePosition,
@@ -28,6 +28,19 @@ import {
   type NodeConfigPatch,
 } from "./flow-rules";
 import type { FlowEdge, FlowNode, FlowNodeType } from "./flow-node-types";
+import {
+  graphSnapshot,
+  serializeGraph,
+  type DeserializedGraph,
+} from "./graph-persistence";
+
+/** Estado de persistência que o workspace empurra para a página (header). */
+export interface EditorSaveStatus {
+  /** Há alterações de conteúdo desde o último load/save. */
+  dirty: boolean;
+  /** Gravação em andamento. */
+  saving: boolean;
+}
 
 interface EditorWorkspaceProps {
   /** Drawer da biblioteca aberto (só tem efeito abaixo de `lg`). */
@@ -38,13 +51,21 @@ interface EditorWorkspaceProps {
   propertiesOpen: boolean;
   /** Fecha o painel sem tocar no estado do cabeçalho. */
   onCloseProperties: () => void;
+  /** Workflow dono da versão editada (caminho da API de grafo). */
+  workflowId: string;
+  /** Versão DRAFT aberta no editor. */
+  versionId: string;
+  /**
+   * Grafo carregado da API; monta o estado inicial do canvas. Inclui a
+   * contagem de descartes da desserialização (elementos do backend que o
+   * editor não suporta e que um save silenciosamente perderia — ver I2).
+   */
+  initialGraph: DeserializedGraph;
+  /** Empurra `{ dirty, saving }` para a página (que alimenta o header). */
+  onPersistenceChange: (state: EditorSaveStatus) => void;
+  /** Preenchido com o handler de save; a página dispara pelo botão do header. */
+  saveRequestRef: RefObject<(() => void) | null>;
 }
-
-/*
- * Estado inicial do grafo: sempre vazio. Nenhum nó nasce sozinho e nada é
- * lido de storage/API — recarregar a página volta ao canvas em branco.
- */
-const INITIAL_GRAPH = createInitialGraph();
 
 function isNodeRemoveChange(change: NodeChange<FlowNode>): change is NodeRemoveChange {
   return change.type === "remove";
@@ -58,6 +79,10 @@ function isNodeRemoveChange(change: NodeChange<FlowNode>): change is NodeRemoveC
  * usuário. O canvas é só o renderer, a biblioteca só dispara a intenção de
  * adicionar um tipo e o painel só emite patches de configuração.
  *
+ * PERSISTÊNCIA: o grafo chega pronto (`initialGraph`, carregado pela página) e
+ * sai via `saveGraph` (POST que substitui o grafo inteiro da versão). O estado
+ * de "não salvo" é um snapshot do conteúdo persistível — ver `graphSnapshot`.
+ *
  * Importado dinamicamente com `ssr: false` na página da rota — o canvas é uma
  * superfície de DOM puro e só é montado no browser.
  */
@@ -66,9 +91,14 @@ export function EditorWorkspace({
   onCloseLibrary,
   propertiesOpen,
   onCloseProperties,
+  workflowId,
+  versionId,
+  initialGraph,
+  onPersistenceChange,
+  saveRequestRef,
 }: EditorWorkspaceProps) {
-  const [nodes, setNodes, onNodesChangeBase] = useNodesState<FlowNode>(INITIAL_GRAPH.nodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(INITIAL_GRAPH.edges);
+  const [nodes, setNodes, onNodesChangeBase] = useNodesState<FlowNode>(initialGraph.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(initialGraph.edges);
   const [feedback, setFeedback] = useState<string | null>(null);
   /**
    * Alvo estável do foco programático depois de uma remoção (ver o efeito
@@ -77,6 +107,70 @@ export function EditorWorkspace({
    * desabilitado quando a seleção acaba.
    */
   const canvasAreaRef = useRef<HTMLDivElement>(null);
+
+  /*
+   * Persistência: o snapshot é capturado no load (e de novo a cada save
+   * bem-sucedido); `dirty` compara o snapshot ATUAL com o último confirmado.
+   * Flags de UI (selected, medições) ficam de fora — ver `graphSnapshot`.
+   */
+  const [savedSnapshot, setSavedSnapshot] = useState(() =>
+    graphSnapshot(initialGraph.nodes, initialGraph.edges),
+  );
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  /**
+   * Descartes da desserialização ainda não confirmados por um save. Enquanto
+   * houver, o save pede confirmação explícita — sem isso, gravar o grafo
+   * atual SUBSTITUI o do backend e torna os descartes definitivos e invisíveis.
+   * Zera depois de um save bem-sucedido (a partir daí o servidor já reflete
+   * o estado do editor).
+   */
+  const [pendingDiscards, setPendingDiscards] = useState(initialGraph.discards);
+  /** Trava de double-click: o botão do header fica disabled, mas a ref não. */
+  const savingRef = useRef(false);
+
+  const currentSnapshot = useMemo(
+    () => graphSnapshot(nodes, edges),
+    [nodes, edges],
+  );
+  const dirty = currentSnapshot !== savedSnapshot;
+
+  /*
+   * Empurra o estado de persistência para a página (que liga o botão do
+   * header). Roda só quando `dirty`/`saving` mudam: o callback é estável e o
+   * objeto novo só chega quando o conteúdo do estado realmente difere.
+   */
+  useEffect(() => {
+    onPersistenceChange({ dirty, saving });
+  }, [onPersistenceChange, dirty, saving]);
+
+  /*
+   * Aviso de navegação com alterações não salvas. `preventDefault` é o sinal
+   * moderno; `returnValue` continua exigido por Chrome/Firefox para exibir o
+   * diálogo. Só arma enquanto houver alteração real de conteúdo.
+   */
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  /*
+   * Flash "Salvo" por ~3s depois de um save bem-sucedido. O efeito SÓ agenda
+   * o recolhimento (setTimeout é o sistema externo); o acionamento acontece
+   * em `handleSave`, junto com `savedAt` — evita setState síncrono no effect.
+   */
+  const [showSaved, setShowSaved] = useState(false);
+  useEffect(() => {
+    if (savedAt === null) return;
+    const timer = window.setTimeout(() => setShowSaved(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [savedAt]);
 
   /*
    * Único ponto de anúncio de remoção: compara a contagem anterior com a
@@ -178,12 +272,11 @@ export function EditorWorkspace({
         addEdge(
           {
             ...connection,
-            id: createEdgeId(
-              connection.source,
-              connection.sourceHandle,
-              connection.target,
-              connection.targetHandle,
-            ),
+            // UUID como nos nós: o backend guarda os ids como UUID e o formato
+            // legado `e_src_tgt` (helpers `createEdgeId`) não sobreviveria à
+            // persistência. A duplicidade é rejeitada pelos CAMPOS em
+            // `validateConnection`, não pelo formato do id.
+            id: crypto.randomUUID(),
           },
           current,
         ),
@@ -235,7 +328,59 @@ export function EditorWorkspace({
   );
 
   const hasSelection = nodes.some((node) => node.selected) || edges.some((edge) => edge.selected);
-  const hasChanges = nodes.length > 0 || edges.length > 0;
+
+  /**
+   * Grava o grafo inteiro da versão (POST substitui tudo). O snapshot é
+   * capturado NO MOMENTO DO PEDIDO: se o usuário continuar editando durante a
+   * requisição, o `dirty` volta a acender sozinho e nada se perde.
+   *
+   * Descartes da desserialização ainda pendentes exigem confirmação: o POST
+   * substitui o grafo inteiro, então gravar sem avisar tornaria o descarte
+   * definitivo e invisível para o usuário.
+   */
+  const handleSave = useCallback(async (): Promise<void> => {
+    if (savingRef.current) return;
+
+    const discardedTotal = pendingDiscards.nodes + pendingDiscards.edges;
+    if (discardedTotal > 0) {
+      const elements = discardedTotal === 1 ? "1 elemento" : `${discardedTotal} elementos`;
+      const verb = discardedTotal === 1 ? "será descartado" : "serão descartados";
+      const confirmed = window.confirm(
+        `O grafo carregado contém ${elements} que este editor não suporta ` +
+          `(tipo de nó desconhecido ou conexão órfã). ${elements} ${verb} ao salvar — ` +
+          `a gravação substitui o grafo inteiro da versão. Continuar?`,
+      );
+      if (!confirmed) return;
+    }
+
+    savingRef.current = true;
+    const snapshotAtRequest = graphSnapshot(nodes, edges);
+    setSaving(true);
+    setSaveError(null);
+
+    try {
+      await saveGraph(workflowId, versionId, serializeGraph(versionId, nodes, edges));
+      setSavedSnapshot(snapshotAtRequest);
+      setPendingDiscards({ nodes: 0, edges: 0 });
+      setSavedAt(Date.now());
+      setShowSaved(true);
+      setFeedback(null);
+    } catch (cause) {
+      setSaveError(toFriendlyError(cause));
+    } finally {
+      setSaving(false);
+      savingRef.current = false;
+    }
+  }, [nodes, edges, workflowId, versionId, pendingDiscards]);
+
+  // O botão de salvar mora no header (página), fora desta árvore: a ref é o
+  // canal estável entre os dois — sem prop-drilling de callback pelo layout.
+  useEffect(() => {
+    saveRequestRef.current = handleSave;
+    return () => {
+      saveRequestRef.current = null;
+    };
+  }, [handleSave, saveRequestRef]);
 
   const handleRemoveSelection = useCallback(() => {
     const nodeIds = nodes.filter((node) => node.selected).map((node) => node.id);
@@ -254,18 +399,31 @@ export function EditorWorkspace({
       <NodeLibrary open={libraryOpen} onClose={onCloseLibrary} onAddNode={handleAddNode} />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Barra do workspace: aviso de alteração não salva, feedback de tela
-            (aria-live) e remoção primária da seleção. */}
+        {/* Barra do workspace: aviso de descartes pendentes (I2), aviso de
+            alteração não salva, feedback de tela (aria-live), erro de gravação
+            (role=alert) e remoção primária da seleção. */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-            {hasChanges ? (
+            {pendingDiscards.nodes + pendingDiscards.edges > 0 ? (
+              <p className="text-xs text-warning">
+                {pendingDiscards.nodes + pendingDiscards.edges === 1
+                  ? "1 elemento do grafo carregado não é suportado por este editor e será descartado ao salvar."
+                  : `${pendingDiscards.nodes + pendingDiscards.edges} elementos do grafo carregado não são suportados por este editor e serão descartados ao salvar.`}
+              </p>
+            ) : null}
+            {dirty ? (
               <p className="text-xs text-foreground-muted">
                 Alterações nesta etapa não são salvas.
               </p>
             ) : null}
             <p role="status" aria-live="polite" className="text-xs text-foreground-secondary">
-              {feedback ?? ""}
+              {feedback ?? (showSaved ? "Salvo" : "")}
             </p>
+            {saveError ? (
+              <p role="alert" className="text-xs text-error">
+                {saveError}
+              </p>
+            ) : null}
           </div>
 
           <Button

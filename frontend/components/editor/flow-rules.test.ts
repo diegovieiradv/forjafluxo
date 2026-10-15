@@ -259,7 +259,10 @@ describe("catálogo", () => {
 });
 
 describe("escopo da etapa", () => {
-  // Red bridge: se alguém ligar storage/rede aqui antes da hora, o teste pega.
+  // Red bridge: o editor pode falar com a API SÓ pela camada de endpoints —
+  // um `fetch` solto, storage local ou cookie num componente do editor é bug.
+  // O motivo é o mesmo de sempre: token e contrato ficam centralizados em
+  // `lib/api`, e o grafo só é persistido via `graph-persistence` + endpoints.
   const forbidden = [
     /localStorage/,
     /sessionStorage/,
@@ -272,7 +275,7 @@ describe("escopo da etapa", () => {
     /\baxios\b/,
   ];
 
-  it("não persiste nem chama rede a partir dos componentes do editor", () => {
+  it("não usa rede/storage direto nos componentes do editor", () => {
     const editorDir = dirname(fileURLToPath(import.meta.url));
     const sources = readdirSync(editorDir).filter(
       (file) => /\.tsx?$/.test(file) && !file.endsWith(".test.ts"),

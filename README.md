@@ -2,7 +2,7 @@
 
 **FlowForge** é uma plataforma de automação visual de workflows — concebida para permitir que usuários desenhem, configurem e executem fluxos de trabalho de forma visual (arrastar-e-soltar), conectando passos de automação em um canvas.
 
-> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5) + autorização/ownership (Prompt 6) + CRUD de workflows (Prompt 7) + versionamento de workflows (Prompt 8) + **frontend base / App Shell (Prompt 9)** + **frontend conectado à API: autenticação, CRUD de workflows e dashboard (Prompt 10)** + **base do editor visual (Prompt 11)** + **nodes e conexões do editor em memória (Prompt 12)** + **painel de configuração dos nodes em memória (Prompt 13).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check, autenticação: register/login/me, a API REST de workflows `/api/workflows` e a API de versões `/api/workflows/{workflowId}/versions`), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt**. A autorização de ownership (Prompt 6) introduz `CurrentUser` (leitura centralizada do usuário autenticado), queries ownership-aware (`findByIdAndUser_Id`/`existsByIdAndUser_Id`) e a política **401/403/404 anti-enumeração** — ver seção “Autorização”. O **CRUD de workflows** (Prompt 7) expõe `POST/GET/PUT/DELETE /api/workflows` com paginação, payload validado e a mesma política de ownership — ver seção “API de workflows”. O **versionamento de workflows** (Prompt 8) expõe criação/listagem/leitura/publicação de versões em `/api/workflows/{workflowId}/versions` (`DRAFT → ACTIVE`) — ver seção “API de workflow versions”. O **frontend base** (Prompt 9) implementa o **App Shell responsivo** (Sidebar drawer mobile, ícones tablet, labels desktop), **identidade visual com tokens centralizados** (tema escuro fixo, contraste WCAG AA verificado), **Topbar** com menu do usuário, **componentes UI fundamentais** (Button, Card, Badge, EmptyState, PageHeader, Dialog), **Server Components por padrão** com Client Components mínimos, **autenticação conectada** (`/login`, `/register`, sessão via `GET /api/auth/me`, token em `sessionStorage`, grupo `(app)` protegido por `RouteGuard`), **CRUD de workflows conectado** (lista paginada, criação, detalhe, edição e exclusão com 404/409 tratados), **dashboard com dados reais** (total via `totalElements` + workflows recentes, sem métricas inventadas) e **9 rotas** (landing, login, registro, 5 áreas internas e detalhe de workflow). **97 testes frontend (Vitest)** + **102 testes backend aprovados** (0 failures, 0 errors, 0 skipped). Build de produção, lint e TypeScript exit 0. Validação visual do App Shell (Desktop/Tablet/Mobile) via Playwright: 12/12 passados. Ainda **não existem** RBAC (roles), persistência dos nodes, edges e configurações do editor visual, histórico de execuções, execution engine, mensageria funcional nem gestão de credenciais (a rota `/credentials` é placeholder estrutural, sem consumo de API).
+> **Estágio atual: Fundação (Prompt 1) + infraestrutura local (Prompt 2) + banco de dados e migrations (Prompt 3) + modelo de domínio Java/JPA (Prompt 4) + autenticação Bearer JWT + BCrypt (Prompt 5) + autorização/ownership (Prompt 6) + CRUD de workflows (Prompt 7) + versionamento de workflows (Prompt 8) + **frontend base / App Shell (Prompt 9)** + **frontend conectado à API: autenticação, CRUD de workflows e dashboard (Prompt 10)** + **base do editor visual (Prompt 11)** + **nodes e conexões do editor em memória (Prompt 12)** + **painel de configuração dos nodes (Prompt 13)** + **persistência do grafo do editor na versão DRAFT (Prompt 14).** O repositório contém a espinha dorsal do frontend e do backend (endpoint de health check, autenticação: register/login/me, a API REST de workflows `/api/workflows`, a API de versões `/api/workflows/{workflowId}/versions` e a graph API `/api/workflows/{workflowId}/versions/{versionId}/graph`), a infraestrutura local de desenvolvimento (PostgreSQL + RabbitMQ via Docker Compose), a camada de persistência: o backend **conecta ao PostgreSQL** (Spring Data JPA + Flyway), o schema inicial (8 tabelas) já foi criado e o **modelo de domínio JPA** (8 entidades + 8 repositories) está mapeado e validado via `ddl-auto=validate`. A autenticação (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) está implementada com **Bearer JWT stateless (HS256, exp 24h) + BCrypt**. A autorização de ownership (Prompt 6) introduz `CurrentUser` (leitura centralizada do usuário autenticado), queries ownership-aware (`findByIdAndUser_Id`/`existsByIdAndUser_Id`) e a política **401/403/404 anti-enumeração** — ver seção “Autorização”. O **CRUD de workflows** (Prompt 7) expõe `POST/GET/PUT/DELETE /api/workflows` com paginação, payload validado e a mesma política de ownership — ver seção “API de workflows”. O **versionamento de workflows** (Prompt 8) expõe criação/listagem/leitura/publicação de versões em `/api/workflows/{workflowId}/versions` (`DRAFT → ACTIVE`) — ver seção “API de workflow versions”. A **graph API** (Prompt 14) expõe leitura e gravação do **grafo** (nós e conexões) em `/api/workflows/{workflowId}/versions/{versionId}/graph` — o grafo só é editável em `DRAFT` (save em versão publicada → `409`) — ver seção “Graph API”. O **frontend base** (Prompt 9) implementa o **App Shell responsivo** (Sidebar drawer mobile, ícones tablet, labels desktop), **identidade visual com tokens centralizados** (tema escuro fixo, contraste WCAG AA verificado), **Topbar** com menu do usuário, **componentes UI fundamentais** (Button, Card, Badge, EmptyState, PageHeader, Dialog), **Server Components por padrão** com Client Components mínimos, **autenticação conectada** (`/login`, `/register`, sessão via `GET /api/auth/me`, token em `sessionStorage`, grupo `(app)` protegido por `RouteGuard`), **CRUD de workflows conectado** (lista paginada, criação, detalhe, edição e exclusão com 404/409 tratados), **dashboard com dados reais** (total via `totalElements` + workflows recentes, sem métricas inventadas) e **9 rotas** (landing, login, registro, 5 áreas internas e detalhe de workflow). **113 testes frontend (Vitest)** + **131 testes backend aprovados** (0 failures, 0 errors, 0 skipped). Build de produção, lint e TypeScript exit 0. Validação visual do App Shell (Desktop/Tablet/Mobile) via Playwright: 12/12 passados. Ainda **não existem** RBAC (roles), histórico de execuções, execution engine, mensageria funcional nem gestão de credenciais (a rota `/credentials` é placeholder estrutural, sem consumo de API).
 
 ---
 
@@ -17,7 +17,7 @@ A visão de longo prazo é um **monólito modular** com frontend e backend separ
    (planejado)                  (em construção)
 ```
 
-**Importante:** RabbitMQ, Worker e Execution Engine estão **planejados** e **não implementados**. O editor visual em `/workflows/[id]/editor` já tem **nodes, conexões e painel de configuração em memória** (Prompts 11 + 12 + 13 — 4 tipos de node, biblioteca por botão, regras locais de conexão e "Configuração do nó" com validação local por campo; sem persistência, sem validação completa e sem execução); **persistência, validação e engine** continuam **planejados**.
+**Importante:** RabbitMQ, Worker e Execution Engine estão **planejados** e **não implementados**. O editor visual em `/workflows/[id]/editor` já tem **nodes, conexões, painel de configuração e persistência do grafo** (Prompts 11–14 — 4 tipos de node, biblioteca por botão, regras locais de conexão, "Configuração do nó" com validação local por campo e save/load do grafo na versão `DRAFT` via graph API; **sem autosave, sem validação completa e sem execução**); **validação completa e engine** continuam **planejados**.
 
 ---
 
@@ -25,8 +25,8 @@ A visão de longo prazo é um **monólito modular** com frontend e backend separ
 
 | Camada | Planejado | Implementado HOJE |
 |---|---|---|
-| Frontend | Next.js + React + TypeScript + Tailwind, editor visual (XYFlow) | Next.js 16 + React 19 + TS + Tailwind 4, **App Shell responsivo (Sidebar + Topbar), 10 rotas, tokens de identidade visual, componentes UI base, autenticação (`/login`/`/register`), CRUD de workflows e dashboard conectados à API**, **editor visual com nodes, conexões e painel de configuração em memória** (4 tipos de node, biblioteca por botão, "Configuração do nó" com validação local, sem persistência do grafo, `/workflows/[id]/editor`) — `docs/frontend.md` |
-| Backend | Java 21 + Spring Boot, modular | Java 21 + Spring Boot; endpoints `GET /api/health`, `/api/auth/*`, CRUD `/api/workflows` (Prompt 7) e versões `/api/workflows/{workflowId}/versions` (Prompt 8) |
+| Frontend | Next.js + React + TypeScript + Tailwind, editor visual (XYFlow) | Next.js 16 + React 19 + TS + Tailwind 4, **App Shell responsivo (Sidebar + Topbar), 10 rotas, tokens de identidade visual, componentes UI base, autenticação (`/login`/`/register`), CRUD de workflows e dashboard conectados à API**, **editor visual com nodes, conexões, painel de configuração e persistência do grafo na versão DRAFT** (4 tipos de node, biblioteca por botão, "Configuração do nó" com validação local, save/load via graph API, `/workflows/[id]/editor`) — `docs/frontend.md` |
+| Backend | Java 21 + Spring Boot, modular | Java 21 + Spring Boot; endpoints `GET /api/health`, `/api/auth/*`, CRUD `/api/workflows` (Prompt 7), versões `/api/workflows/{workflowId}/versions` (Prompt 8) e grafo `/api/workflows/{workflowId}/versions/{versionId}/graph` (Prompt 14) |
 | Banco de dados | PostgreSQL (+ Flyway) | Spring Data JPA + driver PostgreSQL + Flyway; migrations `V1__create_initial_schema.sql` (8 tabelas) + `V2__add_password_hash_to_users.sql` (`password_hash`); **8 entidades JPA + 8 repositories** no domínio (Prompt 4) |
 | Mensageria | RabbitMQ | **infra local existe** (RabbitMQ 4 via Docker); aplicação **não conectada**; producers/consumers não implementados |
 | Worker / Engine | Execution Engine + Worker assíncrono | **não implementado** |
@@ -353,7 +353,7 @@ Envelope único **`ApiError {status, error, message}`** (`error` = reason phrase
 
 - **Sem versionamento de workflow**: `workflow_versions` existe no schema/entidade, mas **não há API** de versões.
 - **Sem draft/publish**: `status` nasce `DRAFT` e não há transição de status nesta etapa.
-- **Sem modelação de nós/edges na API**: o editor visual modela nodes/conexões apenas **em memória** (Prompt 12); esta API gerencia só `name`/`description`/`status`, sem conteúdo de workflow persistido.
+- **Sem modelação de nós/edges nesta API**: o CRUD gerencia só `name`/`description`/`status`; o conteúdo do grafo (nós/edges) ficou com a **graph API** do Prompt 14 — ver seção “Graph API”.
 - **Sem execution engine** e **sem RabbitMQ/AMQP no backend** (o RabbitMQ é apenas infraestrutura Docker).
 - **Sem webhook** e **sem RBAC** (roles).
 
@@ -390,17 +390,97 @@ Validação: **102 testes aprovados** (76 do baseline + 26 novos do Prompt 8 —
 
 ---
 
+## Graph API — persistência do grafo (Prompt 14)
+
+A API de versões ganhou os endpoints de **grafo** (nós e conexões) em
+`/api/workflows/{workflowId}/versions/{versionId}/graph`, consumidos pelo
+editor visual. **Todas as rotas exigem** `Authorization: Bearer <JWT>`; o dono
+é resolvido em cadeia (`workflow` filtrado por `user_id` → `workflow_version`
+filtrada por `workflow_id`) — inexistente, alheio ou `workflowId` divergente
+produzem o **mesmo `404`** (anti-enumeração, igual aos demais recursos).
+
+### Endpoints
+
+| Método | Rota | Sucesso | Erros |
+|---|---|---|---|
+| `GET` | `/api/workflows/{workflowId}/versions/{versionId}/graph` | `200` `WorkflowVersionGraphDataDTO` (listas vazias numa versão nova) | `401`, `404` |
+| `POST` | `/api/workflows/{workflowId}/versions/{versionId}/graph` | `200` com o grafo **recém-gravado** (relido do banco após o flush) | `400`, `401`, `404`, `409` |
+
+### Contrato (`WorkflowVersionGraphDataDTO`)
+
+```json
+{
+  "workflowVersionId": "…UUID…",
+  "nodes": [
+    { "id": "…UUID…", "nodeKey": "…", "nodeType": "httpRequest",
+      "positionX": 120, "positionY": 80, "config": { "type": "httpRequest", "…": "…" } }
+  ],
+  "connections": [
+    { "id": "…UUID…", "workflowVersionId": "…UUID…",
+      "sourceNodeId": "…UUID…", "targetNodeId": "…UUID…",
+      "sourceHandle": "out", "targetHandle": "in", "metadata": null }
+  ]
+}
+```
+
+- `POST` **substitui o grafo inteiro** da versão (delete + reinsert
+  transacional, com `flush` entre operações para respeitar a ordem das FKs —
+  conexões antes de nós na remoção; nós antes de conexões na inserção).
+- Ids vindos do cliente são **preservados** (`Node.assignId` /
+  `Connection.assignId` — conexões referenciam nós por UUID puro; ids nulos
+  ganham UUID do servidor).
+- `config`/`metadata` são JSONB; `nodeKey`/`nodeType` têm limite de 100 chars
+  (VARCHAR da V1).
+
+### Política de erros do save
+
+Envelope único `ApiError {status, error, message}` (mesmo padrão das demais
+APIs):
+
+| Status | Quando | `message` |
+|---|---|---|
+| `400` | `InvalidGraphDataException` — `workflowVersionId` do body ≠ URL; listas/nós/conexões nulos; `nodeKey`/`nodeType` em branco ou > 100 chars; chaves de nó duplicadas; ids de nó duplicados; ids de conexão duplicados; referência a nó inexistente; self-loop | mensagem fixa por tipo de falha (sem SQL/stacktrace) |
+| `404` | workflow/versão inexistente, alheio ou de outro workflow | `Resource not found` |
+| `409` | `WorkflowVersionNotEditableException` — versão não é mais `DRAFT` (grafo de versão publicada/arquivada é histórico congelado) | `Workflow version is not editable` |
+
+Handlers no `AuthExceptionHandler` (400/409 novos ao lado dos 409 já
+existentes).
+
+### Decisões de design
+
+- **Grafo editável só em `DRAFT`**: leitura (`GET`) funciona em qualquer
+  status; gravação (`POST`) em versão `ACTIVE`/`ARCHIVED` → `409` (conflito de
+  **estado**, análogo ao `publish` duas vezes).
+- **Substituição total, não merge**: o contrato é o grafo completo da versão —
+  o editor envia tudo o que está em tela; o backend não faz patch.
+- **Validação antes do persist**: `validateGraphData` (visibilidade de pacote
+  para teste unitário direto) converte dados inválidos em `400` em vez de
+  deixar `DataIntegrityViolationException` virar `500`.
+- **Ownership sem `user_id` em `nodes`/`connections`**: as queries partem do
+  `workflow_version_id` validado contra o workflow do usuário (mesma cadeia do
+  Prompt 8 — não duplicar coluna de usuário).
+- **Leitura via `findByWorkflowVersion_Id`/`findByWorkflowVersionId`** nos
+  repositórios `NodeRepository`/`ConnectionRepository` (nomes distintos por
+  causa da associação JPA em `Node` vs coluna UUID direta em `Connection`).
+
+Validação: **131 testes aprovados** (inclui 11 de integração do grafo —
+`WorkflowVersionGraphIntegrationTests` — e testes unitários de
+`validateGraphData` em `WorkflowVersionGraphUnitTests`; Docker PostgreSQL
+`:5433`; 0 failures, 0 errors, 0 skipped).
+
+---
+
 ## O que NÃO está implementado (ainda)
 
 - ~~Entidades Java/JPA de domínio e repositories~~ — **IMPLEMENTADOS** (Prompt 4: 8 entidades + 8 repositories)
-- ~~Services, DTOs e controllers de domínio~~ — **IMPLEMENTADOS para workflows** (Prompt 7: `WorkflowService`, DTOs, `WorkflowController`; Prompt 8: `WorkflowVersionService`, DTO `WorkflowVersionResponse`, `WorkflowVersionController`); **API de credenciais e demais recursos** continuam sem service/controller
+- ~~Services, DTOs e controllers de domínio~~ — **IMPLEMENTADOS para workflows** (Prompt 7: `WorkflowService`, DTOs, `WorkflowController`; Prompt 8: `WorkflowVersionService`, DTO `WorkflowVersionResponse`, `WorkflowVersionController`; Prompt 14: DTOs `NodeDTO`/`ConnectionDTO`/`WorkflowVersionGraphDataDTO` + endpoints de grafo no `WorkflowVersionController`); **API de credenciais e demais recursos** continuam sem service/controller
 - Criptografia de credenciais (`secret`)
 - ~~Autenticação / JWT~~ — **IMPLEMENTADA** (Prompt 5: Bearer JWT stateless + BCrypt, endpoints `/api/auth/*` — ver seção “Autenticação”); ~~autorização de ownership~~ — **IMPLEMENTADA** (Prompt 6: `CurrentUser` + queries ownership-aware + política 401/403/404 — ver seção “Autorização”); **RBAC (roles)** continua **não implementado**
 - ~~Telas de login/registro no frontend~~ — **IMPLEMENTADAS** (Prompt 10: `/login`, `/register`, sessão via `GET /api/auth/me`, token em `sessionStorage`, grupo `(app)` protegido por `RouteGuard`; CRUD de workflows e dashboard também conectados — ver `docs/frontend.md`)
 - Gestão de credenciais, histórico de execuções e configurações na UI — as rotas existem como **placeholders estruturais** (`EmptyState`, sem chamada de API); o backend também ainda não expõe endpoints de credenciais nem de execuções
 - Mensageria funcional (producers/consumers no código da aplicação — RabbitMQ é só infraestrutura)
-- ~~Editor visual de workflows / XYFlow~~ — **base + primeira camada interativa + configuração IMPLEMENTADAS** (Prompt 11: canvas XYFlow e rota `/workflows/[id]/editor`; Prompt 12: **nodes e conexões em memória** — 4 tipos visuais, biblioteca por botão, regras locais de conexão, remoção, aviso "Alterações nesta etapa não são salvas."; Prompt 13: **painel de configuração em memória** — "Configuração do nó" com campos por tipo e validação local no blur); **persistência do grafo, validação completa e engine** continuam não implementados
-- Conteúdo do workflow: modelação de nós/edges (`nodes`/`connections`) — existe **apenas no editor, em memória** (Prompt 12, descartada ao recarregar); a **API continua sem modelação**: o CRUD (Prompt 7) gerencia só `name`/`description`/`status` e a API de versões (Prompt 8) só `versionNumber`/`status`
+- ~~Editor visual de workflows / XYFlow~~ — **base + primeira camada interativa + configuração + persistência IMPLEMENTADAS** (Prompt 11: canvas XYFlow e rota `/workflows/[id]/editor`; Prompt 12: **nodes e conexões** — 4 tipos visuais, biblioteca por botão, regras locais de conexão, remoção, aviso "Alterações nesta etapa não são salvas."; Prompt 13: **painel de configuração** — "Configuração do nó" com campos por tipo e validação local no blur; Prompt 14: **persistência do grafo** — save/load na versão `DRAFT` via graph API, dirty state e `beforeunload`); **validação completa e engine** continuam não implementados
+- Conteúdo do workflow: modelação de nós/edges (`nodes`/`connections`) — **IMPLEMENTADA** no Prompt 14 (graph API `GET/POST …/versions/{versionId}/graph` + consumo pelo editor e gravação em `DRAFT` — ver seção “Graph API”); o CRUD (Prompt 7) segue gerenciando só `name`/`description`/`status` e a API de versões (Prompt 8) só `versionNumber`/`status`
 - Edição/arquivamento de versões (a API do Prompt 8 publica `DRAFT → ACTIVE`; não há PUT/PATCH/DELETE de versão, regra de “único `ACTIVE`” nem transição para `ARCHIVED`) e `Workflow.status` continua fixo (a publicação de versão não o altera)
 - Execution Engine e Worker
 - Webhooks

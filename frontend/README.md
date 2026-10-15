@@ -3,8 +3,8 @@
 Frontend do **FlowForge** em [Next.js](https://nextjs.org) (App Router, React, TypeScript, Tailwind CSS).
 
 A documentação detalhada (identidade visual, App Shell, autenticação, API client, CRUD de
-workflows, dashboard, **editor visual — nodes, conexões e painel de configuração**,
-limitações e dívidas) está em [`../docs/frontend.md`](../docs/frontend.md).
+workflows, dashboard, **editor visual — nodes, conexões, painel de configuração e
+persistência do grafo**, limitações e dívidas) está em [`../docs/frontend.md`](../docs/frontend.md).
 
 ## Setup
 
@@ -42,42 +42,53 @@ Testes unitários com **Vitest** (`vitest.config.mts`):
 - Escopo: `lib/**/*.test.ts` (`client`, `errors`, `token`, `date`) +
   `components/editor/flow-rules.test.ts` (regras de nodes/conexões) +
   `components/editor/flow-rules-config.test.ts` (configuração e validação local
-  dos nodes)
-- Total: **97 testes** (37 anteriores + 27 do Prompt 12 + 33 do Prompt 13)
+  dos nodes) +
+  `components/editor/graph-persistence.test.ts` (serialização do grafo:
+  ida/volta com o backend, descartes e snapshot de dirty)
+- Total: **113 testes** (37 anteriores + 27 do Prompt 12 + 33 do Prompt 13 +
+  16 do Prompt 14)
 
 ```bash
 npm test         # roda uma vez (CI)
 npx vitest       # modo watch, localmente
 ```
 
-## Editor visual (Prompt 11 + 12 + 13)
+## Editor visual (Prompt 11 + 12 + 13 + 14)
 
 Rota `/workflows/[id]/editor`, aberta pela ação **Abrir editor** em `/workflows/[id]`:
 
-- **nodes e conexões em memória**: 4 tipos visuais (Gatilho Manual, Gatilho
-  Webhook, Requisição HTTP, Condição — blocos visuais, sem disparo/endpoint/
-  chamada real/condição executável), biblioteca funcional por botão acessível
+- **nodes e conexões**: 4 tipos visuais (Gatilho Manual, Gatilho Webhook,
+  Requisição HTTP, Condição — blocos visuais, sem disparo/endpoint/chamada
+  real/condição executável), biblioteca funcional por botão acessível
   (`aria-label` "Adicionar …", sem drag-and-drop e sem adição automática),
   regras locais de conexão (sem self-loop, sem duplicidade, sem conexão entrando
-  em gatilho, ids de edge determinísticos) e remoção pelo botão **Remover** ou
-  tecla `Delete`, com foco devolvido ao canvas e anúncio via `aria-live`;
+  em gatilho; ids de aresta em `crypto.randomUUID()`, com duplicidade rejeitada
+  pelos campos) e remoção pelo botão **Remover** ou tecla `Delete`, com foco
+  devolvido ao canvas e anúncio via `aria-live`;
 - biblioteca: drawer abaixo de `lg` (Escape, backdrop, foco de volta ao toggle)
   e coluna estática em `≥ lg`;
 - **painel de configuração** ("Configuração do nó", Prompt 13): coluna estática
   à direita em `≥ lg` e drawer **exclusivo** com o da biblioteca abaixo de `lg`;
   formulário por tipo (Manual: nome/descrição; Webhook: + método; HTTP: URL,
   método, headers chave/valor e timeout; Condição: campo, operador PT-BR e
-  valor) com **validação local por campo** no blur — **em memória**, sem botão
-  de salvar;
-- cabeçalho próprio (voltar + toggles da biblioteca e do painel) e estados de
-  loading / erro / 404 uniforme;
+  valor) com **validação local por campo** no blur — os patches são aplicados
+  no estado do editor e **persistidos com o Salvar**;
+- cabeçalho próprio (voltar, **Salvar** e toggles da biblioteca e do painel) e
+  estados de loading / erro / 404 uniforme;
 - workspace montado só no browser via `dynamic(..., { ssr: false })`.
 
-**Sem persistência**: o estado vive **apenas em memória** (`useNodesState`/
-`useEdgesState`) — ao recarregar a página o canvas e as configurações voltam
-vazios e o aviso "Alterações nesta etapa não são salvas." permanece visível.
-**Ainda não existem** (próximos prompts): persistência do grafo, validação
-completa do workflow, engine de execução e publicação/ativação.
+**Persistência do grafo (Prompt 14)**: ao abrir a rota a página carrega o
+workflow, resolve a **versão DRAFT** mais recente (criando uma nova se não
+houver DRAFT aberto) e hidrata o canvas pelo **GET do grafo**
+(`/api/workflows/{workflowId}/versions/{versionId}/graph`). O botão
+**Salvar** no cabeçalho grava o grafo **inteiro** da versão (POST, replace);
+o estado "não salvo" é um **snapshot do conteúdo persistível** (selecionar um
+nó não conta), o navegador avisa em `beforeunload` com alterações pendentes e
+elementos que o editor não suporta (tipo de node desconhecido, conexão órfã)
+disparam **aviso + confirmação** antes do save. **Sem autosave**: sem clique
+em Salvar, recarregar a página descarta o que não foi gravado. **Ainda não
+existem** (próximos prompts): validação completa do workflow, engine de
+execução e publicação/ativação.
 
 ## Learn More
 

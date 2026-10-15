@@ -1,6 +1,7 @@
 package com.flowforge.domain.model;
 
 import java.util.Map;
+import java.util.UUID;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -41,6 +42,15 @@ public class Node extends BaseEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "config", nullable = true)
     private Map<String, Object> config;
+
+    /**
+     * Fixa o id antes do persist. Necessário porque o service de grafo vive em
+     * outro pacote ({@code com.flowforge.workflow}) e o {@code setId} protegido
+     * do {@link BaseEntity} não é acessível lá.
+     */
+    public void assignId(UUID id) {
+        this.id = id;
+    }
 
     public WorkflowVersion getWorkflowVersion() {
         return workflowVersion;

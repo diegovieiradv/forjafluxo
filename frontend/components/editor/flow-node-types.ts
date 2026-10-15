@@ -5,8 +5,8 @@ import { ArrowLeftRight, GitBranch, Globe, Play, type LucideIcon } from "lucide-
  * Tipos dos nós do editor: catálogo visual (bloco do canvas) + forma dos dados
  * de CONFIGURAÇÃO de cada tipo.
  *
- * A configuração vive apenas em memória nesta etapa: credenciais e
- * persistência continuam fora de escopo de propósito.
+ * A configuração vive em `node.data` e é persistida pela ponte de
+ * serialização (`graph-persistence.ts`); credenciais seguem fora de escopo.
  */
 
 /**

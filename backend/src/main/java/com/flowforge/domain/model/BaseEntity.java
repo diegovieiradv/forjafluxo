@@ -40,6 +40,18 @@ public abstract class BaseEntity {
         updatedAt = Instant.now();
     }
 
+    /**
+     * Permite à aplicação fixar o id antes do persist (ids atribuídos, não gerados).
+     *
+     * <p>{@code protected}: acessível só dentro do pacote/domínio. Código de
+     * OUTRO pacote (ex.: {@code com.flowforge.workflow}) usa os overrides
+     * públicos {@code assignId} de {@link Node}/{@link Connection}, que escrevem
+     * o mesmo campo protegido — este método não é o hook cross-package.
+     */
+    protected void setId(UUID id) {
+        this.id = id;
+    }
+
     public UUID getId() {
         return id;
     }

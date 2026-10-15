@@ -2,6 +2,7 @@ package com.flowforge.workflow;
 
 import java.util.UUID;
 
+import com.flowforge.workflow.dto.WorkflowVersionGraphDataDTO;
 import com.flowforge.workflow.dto.WorkflowVersionResponse;
 
 import org.springframework.data.domain.Page;
@@ -12,8 +13,9 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,8 +30,10 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>Superfície: criação (201), listagem paginada (200, sort do cliente
  * ignorado — ordenação fixa {@code versionNumber DESC}, clamp igual ao CRUD de
- * workflows), leitura por id (200/404) e publicação (200/404/409). Não há
- * edição, PUT/PATCH nem DELETE de versão: o histórico é preservado.
+ * workflows), leitura por id (200/404), publicação (200/404/409) e grafo
+ * (GET 200/404; POST 200/400/404/409 — 400 para payload inválido, 409 quando a
+ * versão saiu de DRAFT). Não há edição, PUT/PATCH nem DELETE de versão: o
+ * histórico é preservado.
  *
  * <p>Ownership (workflow + versão) vive no service; aqui só HTTP e clamp.
  * Todos os caminhos exigem Bearer ({@code SecurityConfig.anyRequest
@@ -77,6 +81,33 @@ public class WorkflowVersionController {
             @PathVariable UUID workflowId,
             @PathVariable UUID versionId) {
         return ResponseEntity.ok(workflowVersionService.publish(workflowId, versionId));
+    }
+
+    /**
+     * Recupera os dados completos do grafo (nós e conexões) para uma versão de workflow.
+     * 200 com os dados do grafo ou 404 se não encontrado ou sem permissão.
+     */
+    @GetMapping("/{versionId}/graph")
+    public ResponseEntity<WorkflowVersionGraphDataDTO> getGraphData(
+            @PathVariable UUID workflowId,
+            @PathVariable UUID versionId) {
+        return ResponseEntity.ok(workflowVersionService.getGraphData(workflowId, versionId));
+    }
+
+    /**
+     * Salva os dados completos do grafo (nós e conexões) para uma versão de workflow.
+     * Substitui completamente os dados existentes.
+     * 200 com os dados do grafo salvos.
+     * 400 se os dados forem inválidos (mismatch de workflowVersionId, grafo inconsistente).
+     * 404 se a versão não for encontrada ou sem permissão.
+     * 409 se a versão não for mais DRAFT (histórico congelado).
+     */
+    @PostMapping("/{versionId}/graph")
+    public ResponseEntity<WorkflowVersionGraphDataDTO> saveGraphData(
+            @PathVariable UUID workflowId,
+            @PathVariable UUID versionId,
+            @RequestBody WorkflowVersionGraphDataDTO graphData) {
+        return ResponseEntity.ok(workflowVersionService.saveGraphData(workflowId, versionId, graphData));
     }
 
     /** Clamp de size [1, 100] + página nunca negativa + ordenação fixa da API. */

@@ -38,6 +38,15 @@ public class Connection extends BaseEntity {
     @Column(name = "metadata", nullable = true)
     private Map<String, Object> metadata;
 
+    /**
+     * Fixa o id antes do persist. Necessário porque o service de grafo vive em
+     * outro pacote ({@code com.flowforge.workflow}) e o {@code setId} protegido
+     * do {@link BaseEntity} não é acessível lá.
+     */
+    public void assignId(UUID id) {
+        this.id = id;
+    }
+
     public UUID getWorkflowVersionId() {
         return workflowVersionId;
     }

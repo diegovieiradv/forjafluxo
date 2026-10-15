@@ -140,3 +140,110 @@ export function updateWorkflow(
 export async function deleteWorkflow(id: string): Promise<void> {
   await apiRequest<void>(`/api/workflows/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
+
+/* ------------------------------------------------------------- versions */
+
+export type WorkflowVersionStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
+
+export interface WorkflowVersionResponse {
+  id: string;
+  versionNumber: number;
+  status: WorkflowVersionStatus;
+  /** ISO 8601. */
+  createdAt: string;
+  /** ISO 8601. */
+  updatedAt: string;
+}
+
+/**
+ * GET /api/workflows/{id}/versions?page=&size= — 200 paginado.
+ * A ordenação é fixa no backend (`versionNumber DESC`), então a primeira
+ * página traz sempre a versão mais recente.
+ */
+export function listVersions(
+  workflowId: string,
+  page = 0,
+  size = 20,
+  signal?: AbortSignal,
+): Promise<Page<WorkflowVersionResponse>> {
+  const query = new URLSearchParams({
+    page: String(clamp(page, 0, Number.MAX_SAFE_INTEGER, 0)),
+    size: String(clamp(size, 1, 100, 20)),
+  });
+  return apiRequest<Page<WorkflowVersionResponse>>(
+    `/api/workflows/${encodeURIComponent(workflowId)}/versions?${query.toString()}`,
+    { signal },
+  );
+}
+
+/** POST /api/workflows/{id}/versions — 201 com a nova versão DRAFT. Body ignorado. */
+export function createVersion(
+  workflowId: string,
+  signal?: AbortSignal,
+): Promise<WorkflowVersionResponse> {
+  return apiRequest<WorkflowVersionResponse>(
+    `/api/workflows/${encodeURIComponent(workflowId)}/versions`,
+    { method: "POST", signal },
+  );
+}
+
+/* --------------------------------------------------------------- graph */
+
+/** Nó no formato de troca com o backend (JSONB em `config`). */
+export interface NodeDTO {
+  id: string;
+  /** Chave estável do nó dentro da versão — o editor envia o próprio id. */
+  nodeKey: string;
+  /** Tipo do catálogo (ex.: `"httpRequest"`); fora do catálogo é descartado. */
+  nodeType: string;
+  positionX: number;
+  positionY: number;
+  config: Record<string, unknown> | null;
+}
+
+/** Conexão no formato de troca com o backend (JSONB em `metadata`). */
+export interface ConnectionDTO {
+  id: string;
+  workflowVersionId: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  sourceHandle: string | null;
+  targetHandle: string | null;
+  metadata: Record<string, unknown> | null;
+}
+
+/** Grafo COMPLETO de uma versão: o backend substitui tudo a cada gravação. */
+export interface WorkflowVersionGraphDataDTO {
+  workflowVersionId: string;
+  nodes: NodeDTO[];
+  connections: ConnectionDTO[];
+}
+
+/** GET /api/workflows/{id}/versions/{versionId}/graph — 200 com o grafo (vazio numa versão nova). */
+export function getGraph(
+  workflowId: string,
+  versionId: string,
+  signal?: AbortSignal,
+): Promise<WorkflowVersionGraphDataDTO> {
+  return apiRequest<WorkflowVersionGraphDataDTO>(
+    `/api/workflows/${encodeURIComponent(workflowId)}/versions/${encodeURIComponent(versionId)}/graph`,
+    { signal },
+  );
+}
+
+/**
+ * POST /api/workflows/{id}/versions/{versionId}/graph — 200 com o grafo salvo.
+ * Substitui TODOS os nós e conexões da versão; 400 se o payload for inválido
+ * (nulos, ids duplicados/órfãos, self-loop, versionId divergente); 409 se a
+ * versão não for mais DRAFT.
+ */
+export function saveGraph(
+  workflowId: string,
+  versionId: string,
+  graphData: WorkflowVersionGraphDataDTO,
+): Promise<WorkflowVersionGraphDataDTO> {
+  return apiRequest<WorkflowVersionGraphDataDTO>(
+    `/api/workflows/${encodeURIComponent(workflowId)}/versions/${encodeURIComponent(versionId)}/graph`,
+    { method: "POST", body: graphData },
+  );
+}

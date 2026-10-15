@@ -3,8 +3,8 @@
 Documentação da interface base (**Prompt 9/26**), da integração com a API —
 autenticação, CRUD de workflows e dashboard com dados reais (**Prompt 10/26**) —
 da **base do editor visual** (**Prompt 11/26**), dos **nodes e conexões do
-editor** (**Prompt 12/26**) e do **painel de configuração dos nodes**
-(**Prompt 13/26**).
+editor** (**Prompt 12/26**), do **painel de configuração dos nodes**
+(**Prompt 13/26**) e da **persistência do grafo do editor** (**Prompt 14/26**).
 
 ## Visão Geral
 
@@ -257,12 +257,12 @@ workflow é carregado, mas nenhum nó ou aresta era modelado.
   o store infinitamente. Hoje o estado vive em `useNodesState`/`useEdgesState`
   (Prompt 12); `fitView` continua seguro sem nós (`fitViewport` retorna cedo
   com conjunto vazio).
-- **Sem gráfico persistido (continua verdadeiro)**: o editor só lê
+- **Sem gráfico persistido (na fundação)**: o editor só lia
   `name`/`description` do workflow para o cabeçalho; nós, edges e conexões
-  existem **apenas em memória** (Prompt 12), enquanto **persistência,
-  validação completa e engine** seguem para os próximos prompts. A
-  **configuração local dos nodes** entrou no **Prompt 13** (seção seguinte),
-  também em memória.
+  existiam **apenas em memória** (Prompt 12). A **configuração local dos
+  nodes** entrou no **Prompt 13** (seção seguinte), também em memória, e a
+  **persistência do grafo** entrou no **Prompt 14** (seção própria) —
+  **validação completa e engine** seguem para os próximos prompts.
 - **Biblioteca honesta**: no Prompt 11 nenhum nó de exemplo era exibido — o
   placeholder dizia que a paleta de componentes ainda não existia; no Prompt 12
   os 4 tipos viraram botões funcionais (ver seção seguinte).
@@ -327,7 +327,10 @@ Aplicadas em `isValidConnection` (feedback durante o gesto) e em `onConnect`
    conectam a `httpRequest`/`condition`; ausência no mapa rejeita.
 7. **IDs de edge únicos e determinísticos** — `createEdgeId` monta
    `e_{source}_{sourceHandle}_{target}_{targetHandle}`; o mesmo par origem/
-   destino gera sempre o mesmo id.
+   destino gera sempre o mesmo id. (No **Prompt 14** as arestas passaram a
+   ser criadas com `crypto.randomUUID()`: a coluna `connections.id` é UUID,
+   então o formato determinístico não podia ser persistido; o helper
+   `createEdgeId` segue coberto pelos testes e é inofensivo em memória.)
 
 A recusa durante o gesto vira **texto PT-BR** no fim da conexão (`onConnectEnd`).
 
@@ -342,15 +345,21 @@ A recusa durante o gesto vira **texto PT-BR** no fim da conexão (`onConnectEnd`
   (`describeRemoval`, contado **por ação** do usuário — ex.: "Nó removido (1
   conexão removida)").
 
-### Estado em memória (sem persistência)
+### Estado em memória (sem persistência — vigente até o Prompt 13)
 
-- Estado gerido por `useNodesState`/`useEdgesState` do XYFlow — **nada** vai para
-  `localStorage`/`sessionStorage`, **não há autosave** e **nenhuma graph API**.
-- Ao **recarregar a página o canvas volta vazio** (`createInitialGraph`).
-- O aviso **"Alterações nesta etapa não são salvas."** fica visível na barra do
-  workspace (`role="status"`, `aria-live="polite"`).
-- Red-bridge: os testes cobrem explicitamente a **ausência** de persistência e
-  de rede no editor.
+- Estado gerido por `useNodesState`/`useEdgesState` do XYFlow — **nada** ia
+  para `localStorage`/`sessionStorage` e **não havia autosave**. A partir do
+  **Prompt 14** o grafo é persistido via API — sempre por `lib/api`, nunca com
+  `fetch` solto no componente.
+- Até o Prompt 13, **recarregar a página voltava o canvas vazio**
+  (`createInitialGraph`); a partir do **Prompt 14** o canvas é hidratado pela
+  API de grafo (seção seguinte).
+- O aviso **"Alterações nesta etapa não são salvas."** — introduzido aqui —
+  passou a ser **condicional ao estado real de "não salvo"** no **Prompt 14**
+  (some quando não há alteração pendente).
+- Red-bridge: os testes garantem que nenhum componente do editor usa
+  rede/storage diretamente (`localStorage`, `fetch`, cookies etc.) — o grafo só
+  é persistido via `graph-persistence` + endpoints.
 
 ### Arquivos desta etapa
 
@@ -381,21 +390,23 @@ remoção), `node-library.tsx` (biblioteca funcional) e `editor-flow.css`
 ### Escopo desta etapa
 
 O que **entrou no Prompt 12**: nodes no canvas, conexões com regras locais,
-remoção e o aviso de alterações não salvas. O que **NÃO entrava aqui** e
-continua de fora: formulários/credenciais, persistência do grafo, graph API,
-validação completa do workflow (Prompt 15), engine/execução e
-publicação/ativação pelo editor. A **configuração de nodes entrou no
-Prompt 13** (seção seguinte) — **em memória**, sem persistência. **O backend
-não foi alterado** e **nenhuma migration nova** foi criada.
+remoção e o aviso de alterações não salvas. O que **NÃO entrava aqui**:
+formulários/credenciais, persistência do grafo, graph API, validação completa
+do workflow (Prompt 15), engine/execução e publicação/ativação pelo editor. A
+**configuração de nodes entrou no Prompt 13** (seção seguinte) — **em memória**;
+a **persistência do grafo entrou no Prompt 14**. **O backend não foi alterado
+neste prompt** e **nenhuma migration nova** foi criada.
 
 ## Editor visual — painel de configuração (Prompt 13)
 
 O editor em `/workflows/[id]/editor` ganhou um **painel lateral de
-configuração** ("Configuração do nó") para os 4 tipos de node — **tudo em
-memória**. Ao recarregar a página, nodes e configs são perdidos e o aviso
-**"Alterações nesta etapa não são salvas."** permanece visível. **Não há**:
-persistência, execução, engine, graph API, credenciais reais, integração
-externa, backend alterado ou migration nova.
+configuração** ("Configuração do nó") para os 4 tipos de node — nesta etapa
+**tudo em memória**. Ao recarregar a página, nodes e configs eram perdidos e o
+aviso **"Alterações nesta etapa não são salvas."** permanecia visível. A
+**persistência** dessa configuração (no `config` JSONB de cada node) entrou no
+**Prompt 14** (seção seguinte). **Não havia** nesta etapa: persistência,
+execução, engine, graph API, credenciais reais, integração externa, backend
+alterado ou migration nova.
 
 ### Dados do node (`FlowNodeData` — union discriminada por `type`)
 
@@ -424,7 +435,8 @@ Obs.: `condition` também ganhou `description` **opcional** (o plano permitiu).
 - Placeholders são **fictícios** (`https://api.exemplo.com`, `status`,
   `aprovado`) — **zero credenciais/tokens**.
 - O formulário **não tem botão "Salvar"**: cada edição vira um **patch
-  imediato** no estado do workspace.
+  imediato** no estado do workspace. (No **Prompt 14** o editor ganhou um
+  botão **Salvar** no cabeçalho — o formulário do painel segue sem o seu.)
 
 ### Constantes e limites (`flow-node-types.ts`)
 
@@ -485,13 +497,12 @@ Obs.: `condition` também ganhou `description` **opcional** (o plano permitiu).
   próprio (`SelectField`) e `color-scheme:dark` (opções legíveis no tema escuro).
 - Backdrop do drawer é **decorativo** (`aria-hidden="true"`, sem foco).
 
-### Estado em memória (sem persistência)
+### Estado em memória (sem persistência — vigente até o Prompt 13)
 
 - A configuração vive no **mesmo estado** `useNodesState` do workspace — nada
-  vai para `localStorage`/`sessionStorage`, **não há autosave** e **nenhuma
-  graph API**.
-- Recarregar a página **zera nodes e configs**; o aviso **"Alterações nesta
-  etapa não são salvas."** permanece na barra do workspace.
+  ia para `localStorage`/`sessionStorage` e **não havia autosave**.
+- Recarregar a página **zerava nodes e configs**; a partir do **Prompt 14** a
+  configuração é persistida no `config` JSONB dos nodes via API de grafo.
 
 ### Arquivos desta etapa
 
@@ -506,6 +517,100 @@ dispatcher), `flow-rules.test.ts` (cobertura das funções novas de configuraç�
 `editor-workspace.tsx` (estado do drawer do painel +
 `onUpdateConfig`), `editor-header.tsx` (toggle "Configuração") e `page.tsx`
 (dois drawers exclusivos — abrir um fecha o outro).
+
+## Editor visual — persistência do grafo (Prompt 14)
+
+O editor em `/workflows/[id]/editor` passou a **persistir o grafo** na versão
+`DRAFT` do workflow, pela nova graph API do backend
+(`/api/workflows/{workflowId}/versions/{versionId}/graph` — contrato e erros
+documentados no `README.md`). O carregamento é **encadeado** (workflow → versão
+`DRAFT` → grafo) e a gravação é **explícita**, pelo botão **Salvar** do
+cabeçalho — **sem autosave**.
+
+### Contratos REST (`lib/api/endpoints.ts`)
+
+| Ação | Endpoint | Sucesso | Erros |
+|---|---|---|---|
+| `listVersions` | `GET /api/workflows/{id}/versions?page=&size=` | `200` Page (ordenado `versionNumber DESC`) | `401`, `404` |
+| `createVersion` | `POST /api/workflows/{id}/versions` | `201` nova versão `DRAFT` | `401`, `404` |
+| `getGraph` | `GET …/versions/{versionId}/graph` | `200` `WorkflowVersionGraphDataDTO` (listas vazias numa versão nova) | `401`, `404` |
+| `saveGraph` | `POST …/versions/{versionId}/graph` | `200` com o grafo gravado | `400`, `401`, `404`, `409` |
+
+DTOs tipados no front (espelho dos records do backend): `NodeDTO` (`id`,
+`nodeKey`, `nodeType`, `positionX/Y`, `config`), `ConnectionDTO` (`id`,
+`workflowVersionId`, `sourceNodeId`/`targetNodeId`, handles, `metadata`) e
+`WorkflowVersionGraphDataDTO` (`workflowVersionId`, `nodes`, `connections`).
+O `POST` **substitui o grafo inteiro** da versão (o backend não faz merge).
+
+### Fluxo de carregamento (`editor/page.tsx`)
+
+Cadeia encadeada e abortável (`AbortController` + guarda `active`):
+
+1. `getWorkflow(id)` — `404` uniforme vira estado "não encontrado";
+2. `listVersions(id, 0, 1)` — a ordenação fixa do backend (`versionNumber
+   DESC`) faz o primeiro item ser a versão mais recente; se for `DRAFT`, é
+   ela; **senão (ou se não houver versões) `createVersion(id)` cria um novo
+   `DRAFT`**;
+3. `getGraph(id, versionId)` → `deserializeGraph` → `initialGraph` do
+   workspace.
+
+O workspace é montado com `key={versionId}`: trocar de versão remonta o
+estado.
+
+### Serialização (`components/editor/graph-persistence.ts` — funções puras)
+
+| Função | Papel |
+|---|---|
+| `serializeGraph(versionId, nodes, edges)` | editor → DTO: `nodeKey = id` (o editor não mantém chave separada; UUID garante unicidade na versão), handles/metadados ausentes viram `null` (o formato do backend não tem `undefined`) |
+| `deserializeGraph(dto)` | DTO → editor, **defensivo**: nó com `nodeType` fora do catálogo é **descartado** (o canvas não tem card); aresta com endpoint descartado é **descartada**; `config` nulo ou com discriminador divergente vira os defaults do catálogo. Retorna `DeserializedGraph` com `discards: { nodes, edges }` |
+| `graphSnapshot(nodes, edges)` | JSON canônico do que é **persistido** (id, tipo, posição e config dos nós; endpoints/handles das arestas) — base do estado "não salvo" |
+
+### Estado "não salvo" (dirty), save e avisos
+
+- **Dirty real via snapshot**: `savedSnapshot` é capturado no load e a cada
+  save bem-sucedido; `dirty = graphSnapshot(atual) !== savedSnapshot`. Flags
+  de UI do React Flow (`selected`, medições `width`/`height`) ficam **de fora**
+  — selecionar um nó não acende o "não salvo".
+- O aviso **"Alterações nesta etapa não são salvas."** na barra do workspace
+  aparece **somente quando `dirty`** (era incondicional até o Prompt 13).
+- **`beforeunload`**: armado apenas enquanto `dirty` (`preventDefault` +
+  `returnValue` para o diálogo nativo do navegador).
+- **Botão "Salvar"** no `EditorHeader`: só renderiza com o editor pronto;
+  `disabled` sem alterações pendentes ou com gravação em andamento (rótulo
+  "Salvando…"). O handler mora no workspace e é exposto à página via
+  `saveRequestRef` (ref estável, sem prop-drilling).
+- **`handleSave`**: trava de double-click (`savingRef`); se houver
+  **descartes pendentes**, abre `window.confirm` explicando que gravar torna o
+  descarte definitivo (a gravação substitui o grafo inteiro); captura o
+  snapshot **no momento do pedido** (edições durante a requisição reacendem o
+  dirty sozinho); no sucesso zera `discards`, mostra o flash **"Salvo"** por
+  ~3 s (`role="status"`/`aria-live`) e limpa o feedback; na falha exibe
+  `toFriendlyError` com `role="alert"`.
+- **Aviso de descartes**: enquanto houver descarte da desserialização não
+  confirmado por save, a barra do workspace exibe aviso em `text-warning`
+  ("N elementos do grafo carregado não são suportados… e serão descartados ao
+  salvar").
+
+### IDs de aresta
+
+`onConnect` gera o id da aresta com **`crypto.randomUUID()`** — o formato
+legado determinístico `e_{source}_{handle}_{target}_{handle}` (helper
+`createEdgeId`, ainda coberto pelos testes) não podia ser persistido: a
+coluna `connections.id` é UUID. A duplicidade continua rejeitada pelos
+**campos** em `validateConnection`, não pelo formato do id.
+
+### Arquivos desta etapa
+
+| Arquivo | Papel |
+|---|---|
+| `graph-persistence.ts` | **novo** — `serializeGraph`, `deserializeGraph` (com `discards`) e `graphSnapshot` |
+| `graph-persistence.test.ts` | **novo** — 16 testes: roundtrip, descartes, defaults e snapshot |
+
+Modificados: `lib/api/endpoints.ts` (`listVersions`, `createVersion`,
+`getGraph`, `saveGraph` + DTOs), `editor-workspace.tsx` (`handleSave`, dirty
+via snapshot, `beforeunload`, flash "Salvo", aviso/`window.confirm` de
+descartes, ids de aresta via `crypto.randomUUID`), `editor-header.tsx` (botão
+**Salvar**) e `page.tsx` (load encadeado workflow → versão DRAFT → grafo).
 
 ## Server vs Client Components (boundary)
 
@@ -524,7 +629,7 @@ Os **layouts continuam Server Components**; só as telas que chamam a API viram
 | `app/(app)/(pages)/dashboard/page.tsx` | **Client** | busca autenticada + estado |
 | `app/(app)/(pages)/workflows/page.tsx` | **Client** | busca paginada + diálogos |
 | `app/(app)/(pages)/workflows/[id]/page.tsx` | **Client** | busca por id + mutações |
-| `app/(app)/workflows/[id]/editor/page.tsx` | **Client** | busca por id + workspace montado com `ssr: false` |
+| `app/(app)/workflows/[id]/editor/page.tsx` | **Client** | carregamento encadeado workflow → versão DRAFT → grafo + workspace montado com `ssr: false` |
 | `app/(app)/(pages)/executions`, `/credentials`, `/settings` | Server | `EmptyState` estático (sem chamada) |
 | `components/auth/*` | **Client** | contexto, efeitos, router |
 | `components/workflows/*` | **Client** | diálogos com submit |
@@ -557,7 +662,7 @@ sem formulário e sem armazenamento de segredo. A API de credenciais existe no s
 | `/dashboard` | Visão geral com **dados reais** | **Conectada à API** — total via `totalElements` + recentes |
 | `/workflows` | Lista paginada + criar/editar/excluir | **Conectada à API** (CRUD completo) |
 | `/workflows/[id]` | Detalhe do workflow (ação **Abrir editor**) | **Conectada à API** (404/409 tratados) |
-| `/workflows/[id]/editor` | Editor visual (nodes + conexões + **painel de configuração**) | **Implementada** — canvas XYFlow com os 4 tipos de node, conexões e painel "Configuração do nó" (campos + validação local por tipo) **em memória** (sem persistência: recarregar zera) |
+| `/workflows/[id]/editor` | Editor visual (nodes + conexões + **painel de configuração** + **persistência do grafo**) | **Conectada à API** — canvas XYFlow com os 4 tipos de node, conexões, painel "Configuração do nó" (campos + validação local por tipo) e **save/load do grafo** na versão `DRAFT` (`GET/POST …/versions/{versionId}/graph`, save explícito) |
 | `/executions` | Histórico | **Placeholder** — `EmptyState` (backend não expõe API de execuções) |
 | `/credentials` | Gestão de segredos | **Placeholder estrutural** — `EmptyState`, sem chamada de API (ver seção “Credenciais”) |
 | `/settings` | Configurações | **Placeholder** — `EmptyState` |
@@ -566,10 +671,12 @@ sem formulário e sem armazenamento de segredo. A API de credenciais existe no s
 - **Dashboard, Workflows e detalhe não são placeholders**: exibem dados reais da API.
   As rotas ainda sem backend (`/executions`, `/credentials`, `/settings`) exibem
   `EmptyState` honesto — **sem dados simulados**.
-- O **editor** (`/workflows/[id]/editor`) carrega o workflow real e agora modela
-  **nodes e conexões em memória** (Prompt 12) — mas **não persiste** o grafo:
-  recarregar a página volta ao canvas vazio e o aviso "Alterações nesta etapa
-  não são salvas." permanece visível.
+- O **editor** (`/workflows/[id]/editor`) carrega o workflow real, resolve a
+  versão **DRAFT** mais recente (criando uma nova se não houver DRAFT aberto),
+  hidrata o canvas pelo **grafo persistido** (Prompt 14) e grava via botão
+  **Salvar** — o aviso "Alterações nesta etapa não são salvas." aparece
+  **somente** enquanto houver alteração real de conteúdo; sem salvar,
+  recarregar a página descarta o que não foi gravado.
 
 ## Environment
 
@@ -588,16 +695,16 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 
 ## Limitações Atuais
 
-1. **Editor visual com nodes e conexões em memória** — canvas XYFlow com os 4
+1. **Editor visual com save explícito (sem autosave)** — canvas XYFlow com os 4
    tipos de node (gatilhos manual/webhook, requisição HTTP, condição),
-   biblioteca funcional por botão, conexões validadas localmente e remoção por
-   botão **Remover**/tecla `Delete` — **tudo apenas em memória** (sem
-   `localStorage`/`sessionStorage`, sem autosave, sem graph API); recarregar a
-   página zera o canvas. O **painel de configuração** dos 4 tipos entrou no
-   **Prompt 13** — também **em memória**, com validação **local por campo**.
-   Ainda **não existem**: persistência do grafo, validação completa do
-   workflow, engine de execução e publicação/ativação (próximos prompts); o
-   CRUD segue cobrindo apenas `name`/`description`/`status`
+   biblioteca funcional por botão, conexões validadas localmente, remoção por
+   botão **Remover**/tecla `Delete` e **persistência do grafo na versão DRAFT**
+   via botão **Salvar** (Prompt 14; sem `localStorage`/`sessionStorage`, sem
+   autosave — sem clicar em Salvar, recarregar descarta). O **painel de
+   configuração** dos 4 tipos (Prompt 13) é persistido no `config` JSONB dos
+   nodes. Ainda **não existem**: validação completa do workflow, engine de
+   execução e publicação/ativação pelo editor; o CRUD segue cobrindo apenas
+   `name`/`description`/`status`
 2. **Sem histórico de execuções** — `/executions` é placeholder (o backend ainda não expõe API)
 3. **Sem métricas agregadas no dashboard** — o backend não devolve contagens por status
    nem execuções, então o front **não inventa** números (só `totalElements` + recentes)
@@ -620,6 +727,12 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
    visível. **Não verificado em navegador** (coberto por testes unitários +
    revisão de código): `Escape` fechando o drawer, gestão de foco ao fechar e
    comportamento de teclado no select de método/operador
+9. **Validação visual apenas parcial (Prompt 14)** — confirmado **no navegador**:
+   2 nodes + 1 aresta criados, URL da Requisição HTTP persistida e **2 ciclos
+   save/reload** com o grafo reconstruído (nós, aresta e config). **Não
+   observado em tela** (coberto por testes unitários + revisão de código):
+   diálogo de descarte (`window.confirm`), `beforeunload`, bloqueio de
+   double-click no save, flash "Salvo" e comportamento dos erros `400`/`409`
 
 ## Dívidas Técnicas Conhecidas
 
@@ -639,6 +752,16 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
    de estado fora do router
 
 ## Validações Realizadas
+
+### Prompt 14/26 (persistência do grafo do editor)
+
+| Check | Comando | Resultado |
+|-------|---------|-----------|
+| Lint | `npm run lint` | ✅ exit 0 |
+| TypeScript | `npx tsc --noEmit` | ✅ exit 0 |
+| Testes unitários | `npm test` (Vitest) | ✅ 113 testes, 0 falhas |
+| Regressão Backend | `mvn test` | ✅ 131 testes, 0 falhas (inclui 11 de integração do grafo; Docker PostgreSQL :5433) |
+| Validação visual (browser) | — | ⏳ **PARCIAL** — **confirmado no navegador**: 2 nodes + 1 aresta criados, URL da configuração persistida e 2 ciclos save/reload com o grafo reconstruído. **Não verificado em navegador** (coberto por testes unitários + revisão de código): `window.confirm` de descartes, `beforeunload`, trava de double-click, flash "Salvo" e erros `400`/`409` |
 
 ### Prompt 13/26 (painel de configuração dos nodes)
 
@@ -704,12 +827,16 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
   `date.test.ts` — **e** `components/editor/`:
   - `flow-rules.test.ts` (regras do editor: ids únicos, criação, conexão válida,
     self-loop, duplicidade, gatilho sem entrada, remoção com edges incidentes nos
-    dois sentidos, estado inicial vazio e red-bridge de ausência de
-    persistência/rede) — 27 testes;
-  - `flow-rules-config.test.ts` (**novo no Prompt 13**: `getDefaultConfig`,
+    dois sentidos, estado inicial vazio e red-bridge — componentes do editor não
+    usam rede/storage diretamente) — 27 testes;
+  - `flow-rules-config.test.ts` (Prompt 13: `getDefaultConfig`,
     `updateNodeConfig` imutável, validadores por tipo, dispatch e criação de node
-    com configuração inicial) — 33 testes.
-- Total: **97 testes** (37 anteriores + 27 do Prompt 12 + 33 do Prompt 13).
+    com configuração inicial) — 33 testes;
+  - `graph-persistence.test.ts` (**novo no Prompt 14**: `deserializeGraph` com
+    descartes e defaults, `serializeGraph` (roundtrip e idempotência) e
+    `graphSnapshot` ignorando flags de UI) — 16 testes.
+- Total: **113 testes** (37 anteriores + 27 do Prompt 12 + 33 do Prompt 13 +
+  16 do Prompt 14).
 - Comando: `npm test` (equivale a `vitest run`).
 
 ## Critérios de Aceite — Prompt 10/26
