@@ -1,4 +1,4 @@
-# FlowForge — infraestrutura local de desenvolvimento
+# Forja Fluxo — infraestrutura local de desenvolvimento
 # Serviços somente de infra (PostgreSQL + RabbitMQ).
 # Uso: docker compose up -d
 # As variáveis vêm de `.env` (ver .env.example); defaults seguros de dev estão embutidos.

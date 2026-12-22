@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# playwright (homologação E2E) — artefatos não versionados
+/test-results/
+/playwright-report/
