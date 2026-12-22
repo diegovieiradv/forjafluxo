@@ -1,4 +1,4 @@
-# Frontend Architecture — FlowForge
+# Arquitetura do Frontend — Forja Fluxo
 
 Documentação da interface base (**Prompt 9/26**), da integração com a API —
 autenticação, CRUD de workflows e dashboard com dados reais (**Prompt 10/26**) —
@@ -8,7 +8,7 @@ editor** (**Prompt 12/26**), do **painel de configuração dos nodes**
 
 ## Visão Geral
 
-- **Framework**: Next.js 16.3.5 (App Router, Turbopack)
+- **Framework**: Next.js 16.5.1 (App Router)
 - **React**: 19.2.8
 - **CSS**: Tailwind CSS 4 (tokens via `@theme inline`)
 - **TypeScript**: 5.9.3
@@ -122,7 +122,7 @@ Barra superior fixa (`sticky top-0 z-20 h-16`).
 
 | Viewport | Conteúdo |
 |----------|----------|
-| Mobile (`< md`) | `MenuToggle` + marca "FlowForge" + `UserMenu` |
+| Mobile (`< md`) | `MenuToggle` + marca "Forja Fluxo" + `UserMenu` |
 | Desktop (`≥ md`) | `MenuToggle` + `UserMenu` (marca fica na Sidebar) |
 
 `UserMenu` (`components/app/user-menu.tsx`, Client) mostra o e-mail do usuário
@@ -261,8 +261,11 @@ workflow é carregado, mas nenhum nó ou aresta era modelado.
   `name`/`description` do workflow para o cabeçalho; nós, edges e conexões
   existiam **apenas em memória** (Prompt 12). A **configuração local dos
   nodes** entrou no **Prompt 13** (seção seguinte), também em memória, e a
-  **persistência do grafo** entrou no **Prompt 14** (seção própria) —
-  **validação completa e engine** seguem para os próximos prompts.
+  **persistência do grafo** entrou no **Prompt 14** (seção própria). A
+  **validação completa do workflow** está **implementada** (Prompt 15):
+  backend `WorkflowValidationService` + endpoint `/validate`, frontend
+  `WorkflowValidationSection` e `NodeValidationBadge`. A **engine de
+  execução** segue para os próximos prompts.
 - **Biblioteca honesta**: no Prompt 11 nenhum nó de exemplo era exibido — o
   placeholder dizia que a paleta de componentes ainda não existia; no Prompt 12
   os 4 tipos viraram botões funcionais (ver seção seguinte).
@@ -460,9 +463,12 @@ Obs.: `condition` também ganhou `description` **opcional** (o plano permitiu).
   quando preenchida; timeout **inteiro entre 1 e 300000**; header com `value`
   preenchido exige `key` não vazia; operador pertencente a
   `CONDITION_OPERATORS`; no máximo 50 headers.
-- **NUNCA desabilita a edição por erro** — a validação global do workflow é
-  do **Prompt 15**. Isto **não** é validação de workflow: é validação
-  **local, por campo**, apenas para feedback imediato no formulário.
+- **NUNCA desabilita a edição por erro** — nem esta validação local nem a
+  validação global do workflow (Prompt 15, **já implementada** em
+  `WorkflowValidationSection`/`NodeValidationBadge` + `/validate` no
+  backend) bloqueiam a edição: a global apenas **reporta** problemas. Isto
+  **não** é validação de workflow: é validação **local, por campo**, apenas
+  para feedback imediato no formulário.
 
 ### Funções puras novas (`flow-rules.ts`)
 
@@ -702,16 +708,17 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
    via botão **Salvar** (Prompt 14; sem `localStorage`/`sessionStorage`, sem
    autosave — sem clicar em Salvar, recarregar descarta). O **painel de
    configuração** dos 4 tipos (Prompt 13) é persistido no `config` JSONB dos
-   nodes. Ainda **não existem**: validação completa do workflow, engine de
-   execução e publicação/ativação pelo editor; o CRUD segue cobrindo apenas
-   `name`/`description`/`status`
+   nodes. A **validação completa do workflow** está **implementada**
+   (Prompt 15 — backend `WorkflowValidationService`/`/validate`; frontend
+   `WorkflowValidationSection` e `NodeValidationBadge`). Ainda **não
+   existem**: engine de execução e publicação/ativação pelo editor; o CRUD
+   segue cobrindo apenas `name`/`description`/`status`
 2. **Sem histórico de execuções** — `/executions` é placeholder (o backend ainda não expõe API)
 3. **Sem métricas agregadas no dashboard** — o backend não devolve contagens por status
    nem execuções, então o front **não inventa** números (só `totalElements` + recentes)
 4. **Sem WebSocket/Realtime** — não há atualizações ao vivo
 5. **Lighthouse autenticado não executado** — exige sessão válida + backend no ar
-6. **Sem testes E2E formais** — validação visual feita via Playwright ad-hoc
-7. **Validação visual apenas parcial (Prompt 12)** — confirmado **no navegador**:
+6. **Validação visual apenas parcial (Prompt 12)** — confirmado **no navegador**:
    editor carregado, canvas inicialmente vazio, biblioteca com os 4 tipos,
    adição dos 4 nodes, seleção de node, botão **Remover** habilitado com
    seleção e aviso "Alterações nesta etapa não são salvas." visível. **Não
@@ -719,7 +726,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
    movimentação de nodes, criação de conexões pelo canvas, bloqueio visual de
    self-loop/duplicidade/entrada em gatilho, remoção de edges e nodes pela UI e
    responsividade
-8. **Validação visual apenas parcial (Prompt 13)** — confirmado **no navegador**:
+7. **Validação visual apenas parcial (Prompt 13)** — confirmado **no navegador**:
    painel vazio com seleção, node Requisição HTTP com todos os campos, edição
    de nome refletida no card, método alterado GET→POST, URL `ftp://invalida`
    com erro no blur, remoção limpando o painel, Condição com operadores em
@@ -727,7 +734,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
    visível. **Não verificado em navegador** (coberto por testes unitários +
    revisão de código): `Escape` fechando o drawer, gestão de foco ao fechar e
    comportamento de teclado no select de método/operador
-9. **Validação visual apenas parcial (Prompt 14)** — confirmado **no navegador**:
+8. **Validação visual apenas parcial (Prompt 14)** — confirmado **no navegador**:
    2 nodes + 1 aresta criados, URL da Requisição HTTP persistida e **2 ciclos
    save/reload** com o grafo reconstruído (nós, aresta e config). **Não
    observado em tela** (coberto por testes unitários + revisão de código):
@@ -753,14 +760,38 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 
 ## Validações Realizadas
 
+### E2E — reexecução pós-renomeação (16/12/2026, Gate 15.3.8)
+
+| Check | Comando / diretório | Resultado |
+|-------|---------|-----------|
+| Pré-req. infra | `docker compose up -d` (PostgreSQL **5433**, RabbitMQ) | ✅ containers `flowforge-postgres`/`flowforge-rabbitmq` healthy |
+| Backend | `mvn spring-boot:run` (em `backend/`, porta 8080) | ✅ `GET /api/health` → `{"service":"flowforge","status":"UP"}` |
+| Build frontend | `npm run build` (em `frontend/`) | ✅ exit 0 |
+| Navegador | `npx playwright install chromium` | ✅ exit 0 (chromium 1259 ausente após upgrade do Playwright) |
+| Suíte E2E | `npx playwright test` (em `frontend/`, `webServer` = `npm run start`) | ✅ **exit 0 — 12/12 specs** (E2E-01 … E2E-12), 38,4 s |
+| Artefatos | `frontend/e2e/artifacts/` | ✅ **15 PNGs regravados** (16/12/2026 20:16) com a marca **Forja Fluxo** |
+
+- **Marca confirmada visualmente** na sidebar ("Forja Fluxo") nas screenshots
+  regravadas (E2E-01 e E2E-11 inspecionadas).
+- **"Retângulos borrados" — causa confirmada (não mascarada):** os botões
+  **desabilitados** aparecem como retângulo sem rótulo porque
+  `components/ui/button.tsx` aplica `disabled:bg-disabled` **e**
+  `disabled:text-disabled`, e os dois tokens apontam para o **mesmo valor**
+  `--disabled: #3a3a4a` (`app/globals.css`) — fundo e texto com contraste
+  1:1, rótulo invisível (o "borrão" é o antialiasing subpixel). Afeta o
+  **Salvar** do cabeçalho (desabilitado sem alterações) e o **Remover** da
+  barra do workspace (`disabled={!hasSelection}`). A suíte **não falha** por
+  isso (nenhum spec afirma o rótulo do estado desabilitado). Não alterado —
+  fora do escopo desta correção.
+
 ### Prompt 14/26 (persistência do grafo do editor)
 
 | Check | Comando | Resultado |
 |-------|---------|-----------|
 | Lint | `npm run lint` | ✅ exit 0 |
 | TypeScript | `npx tsc --noEmit` | ✅ exit 0 |
-| Testes unitários | `npm test` (Vitest) | ✅ 113 testes, 0 falhas |
-| Regressão Backend | `mvn test` | ✅ 131 testes, 0 falhas (inclui 11 de integração do grafo; Docker PostgreSQL :5433) |
+| Testes unitários | `npm test` (Vitest) | ✅ 150 testes, 0 falhas |
+| Regressão Backend | `mvn test` | ✅ **179 testes, 0 falhas** — atualizado após inclusão dos novos testes de persistência (11 de integração do grafo + 18 de unitários WorkflowVersionGraphUnitTests, etc.) |
 | Validação visual (browser) | — | ⏳ **PARCIAL** — **confirmado no navegador**: 2 nodes + 1 aresta criados, URL da configuração persistida e 2 ciclos save/reload com o grafo reconstruído. **Não verificado em navegador** (coberto por testes unitários + revisão de código): `window.confirm` de descartes, `beforeunload`, trava de double-click, flash "Salvo" e erros `400`/`409` |
 
 ### Prompt 13/26 (painel de configuração dos nodes)
@@ -821,8 +852,10 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 
 ### Testes unitários (Vitest)
 
-- Config: `frontend/vitest.config.mts` — `environment: "node"`, alias `@/*` igual ao tsconfig
-  e `NEXT_PUBLIC_API_URL=http://api.test` injetada (nenhuma chamada real de rede).
+- Config: `frontend/vitest.config.mts` — `environment: "jsdom"`,
+  `setupFiles: ["./vitest.setup.ts"]`, `globals: true`, alias `@/*` igual ao
+  tsconfig e `NEXT_PUBLIC_API_URL=http://api.test` injetada (nenhuma chamada
+  real de rede).
 - Escopo: `lib/**/*.test.ts` — `client.test.ts`, `errors.test.ts`, `token.test.ts`,
   `date.test.ts` — **e** `components/editor/`:
   - `flow-rules.test.ts` (regras do editor: ids únicos, criação, conexão válida,
@@ -834,9 +867,12 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
     com configuração inicial) — 33 testes;
   - `graph-persistence.test.ts` (**novo no Prompt 14**: `deserializeGraph` com
     descartes e defaults, `serializeGraph` (roundtrip e idempotência) e
-    `graphSnapshot` ignorando flags de UI) — 16 testes.
-- Total: **113 testes** (37 anteriores + 27 do Prompt 12 + 33 do Prompt 13 +
-  16 do Prompt 14).
+    `graphSnapshot` ignorando flags de UI) — 16 testes;
+  - `flow-validation.test.tsx` (Prompt 15: seção de validação, badges por nó,
+    hook `useWorkflowValidation`, navegação "Ver nó" — testes de **unidade**,
+    não E2E) — 37 testes.
+- Total: **150 testes** (37 anteriores + 27 do Prompt 12 + 33 do Prompt 13 +
+  16 do Prompt 14 + 37 da validação do Prompt 15).
 - Comando: `npm test` (equivale a `vitest run`).
 
 ## Critérios de Aceite — Prompt 10/26
