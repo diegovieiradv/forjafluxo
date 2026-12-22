@@ -1,0 +1,106 @@
+# Log de Decisões — Forja Fluxo
+
+## Decisões documentadas com IDs
+
+### D-001: Adoção do Prompt Mestre 2.3
+- **Data**: 2026-12-14
+- **Decisão**: Adotar o Prompt Mestre 2.3 como metodologia de desenvolvimento
+- **Racional**: Metodologia externa/proprietária que guia o ciclo de desenvolvimento
+- **Consequências**: Todos os prompts subsequentes devem seguir a estrutura PM 2.3
+
+### D-002: Renomeação pública FlowForge → Forja Fluxo
+- **Data**: 2026-12-14
+- **Decisão**: Mudança oficial do nome da marca
+- **Detalhes**:
+  - Marca pública: **Forja Fluxo**
+  - Identificadores técnicos preservados (pacotes, constantes, variáveis)
+- **Identificadores preservados**:
+  - Pacotes Java: `com.flowforge.*`
+  - Constantes: `FLOWFORGE_*`
+  - JWT claims: `flowforge.token`, `ISSUER`, `service=flowforge`
+  - Arquivos: migrations, container_names, variáveis de ambiente
+
+### D-003: pom.xml — uso de `<description>`
+- **Data**: não registrada na memória (observado no repositório em 2026-12-14)
+- **Decisão**: o `backend/pom.xml` declara `<name>flowforge</name>` e
+  `<description>Forja Fluxo backend — fundação inicial</description>` —
+  identificador técnico (`flowforge`) preservado, descrição com a marca nova
+- **Status**: confirmado no arquivo (nenhuma alteração necessária)
+
+### D-004: Screenshots E2E versionados
+- **Data**: 2026-12-14
+- **Decisão**: Versionar screenshots de testes E2E
+- **Racional**: Rastreabilidade e documentação visual
+
+### D-005: E2E workflow_dispatch
+- **Data**: 2026-12-14
+- **Decisão**: Executar testes E2E como `workflow_dispatch` manual
+- **Racional**: Necessário para CI/CD controlado
+
+### D-006: docs/memory como canônico
+- **Data**: 2026-12-14
+- **Decisão**: `docs/memory/` é a fonte canônica para memória do projeto
+- **Ação**: `.opencode/PROJECT_MEMORY.md` convertido em stub
+
+### D-007: LICENSE MIT
+- **Data**: 2026-12-14
+- **Decisão**: adicionar LICENSE MIT ao projeto durante a preparação de publicação
+- **Detalhes**:
+  - Copyright: 2026 Diego Vieira de Souza
+  - **Arquivo NOVO criado no Prompt 15.3** (`LICENSE` na raiz) — o projeto
+    **não** tinha licença desde o início
+  - Corrigido em 2026-12-14: a redação anterior ("incluída desde o início")
+    era falsa
+
+### D-008: Repositório público forjafluxo
+- **Data**: 2026-12-14
+- **Decisão**: Criar repositório público `forjafluxo`
+- **Dono**: diegovieiradv
+
+### D-009: Branch padrão master
+- **Data**: 2026-12-14
+- **Decisão**: Usar `master` como branch padrão
+
+### D-010: Encerramento Prompt 15 com ressalvas
+- **Data**: 2026-12-14
+- **Decisão**: Encerrar o Prompt 15
+- **Status**: Homologação aprovada com ressalvas
+
+### D-011: Divergência URL Frontend/Backend
+- **Data**: 2026-12-14 (via Prompt 15)
+- **Decisão**: Manter divergência de tratamento de URL vazia entre frontend e backend
+- **Detalhes**: Frontend aceita DRAFT, backend rejeita como INVALID_URL
+- **Status**: Decisão mantida, backend NÃO corrigido
+
+### D-012: Porta 5432 intocável
+- **Data**: não registrada
+- **Decisão**: NUNCA usar a porta 5432
+- **Racional**: PostgreSQL nativo do Windows, causa conflito
+- **Solução**: Backend usa porta 5433
+
+### D-013: Gates de preparação de publicação (15.2/15.3)
+- **Data**: 2026-12-14
+- **Decisão**: concluir os gates de preparação de publicação
+- **Status**: **Gates 15.3.5–15.3.8 CONCLUÍDOS** (repo `forjafluxo`/branch
+  `master`, LICENSE MIT, CI/CD, screenshots E2E). O Prompt 15.3 segue em
+  revisão apenas para a correção dos 4 bloqueadores do Gate 8.
+
+### D-014: Contagens de testes padronizadas
+- **Data**: 2026-12-14
+- **Decisão**: Usar 179/150/12 como contagens oficiais
+- **Detalhes**:
+  - Backend: 179 testes
+  - Frontend: 150 testes
+  - E2E: 12 testes
+
+## Decisões não detalhadas (sem IDs específico)
+
+As seguintes decisões estão implícitas na documentação anterior, mas não tiveram IDs explícitos até o momento:
+
+- Escolha de @xyflow/react ^12.12.0 para o editor visual
+- Token em sessionStorage em vez de localStorage
+- Sem refresh token no JWT
+- 404 uniforme para anti-enumeration
+- Ordenação fixa do backend (updatedAt DESC, id ASC)
+- Sem WebSocket/Realtime atualmente
+- Sem histórico de execuções no backend
