@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FlowForge",
-  description: "FlowForge — plataforma de automação visual de workflows (fase de fundação).",
+  title: "Forja Fluxo",
+  description: "Forja Fluxo — plataforma de automação visual de workflows",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

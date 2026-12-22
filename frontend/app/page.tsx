@@ -41,14 +41,14 @@ export default function HomePage() {
 
       <header className="border-b border-border">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
-          <Link href="/" aria-label="FlowForge — página inicial" className="flex items-center gap-2.5">
+          <Link href="/" aria-label="Forja Fluxo — página inicial" className="flex items-center gap-2.5">
             <span
               aria-hidden="true"
               className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-xs font-bold text-background"
             >
               F
             </span>
-            <span className="text-sm font-semibold text-foreground">FlowForge</span>
+            <span className="text-sm font-semibold text-foreground">Forja Fluxo</span>
           </Link>
 
           <nav aria-label="Navegação principal" className="flex items-center gap-6">
@@ -78,7 +78,7 @@ export default function HomePage() {
             Construa, execute e acompanhe workflows em um só lugar.
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-foreground-secondary">
-            O FlowForge reúne a criação de fluxos, a execução e o monitoramento em uma
+            O Forja Fluxo reúne a criação de fluxos, a execução e o monitoramento em uma
             interface escura e direta. O cadastro e o login já falam com a API do backend
             e protegem as áreas internas.
           </p>
@@ -154,7 +154,7 @@ export default function HomePage() {
 
       <footer className="border-t border-border">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-foreground-muted md:flex-row md:items-center md:justify-between md:px-6">
-          <p>FlowForge — automação visual de workflows.</p>
+          <p>Forja Fluxo — automação visual de workflows.</p>
           <p>Base conectada à API: identidade visual, app shell, autenticação, workflows e dashboard.</p>
         </div>
       </footer>

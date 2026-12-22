@@ -51,7 +51,8 @@ class WorkflowVersionGraphUnitTests {
             workflowVersionRepository,
             mock(NodeRepository.class),
             mock(ConnectionRepository.class),
-            currentUser);
+            currentUser,
+            mock(com.flowforge.workflow.WorkflowValidationService.class));
 
     // ------------------------------------------------------------------
     // validateGraphData

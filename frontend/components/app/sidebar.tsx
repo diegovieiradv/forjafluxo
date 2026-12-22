@@ -113,7 +113,7 @@ export function Sidebar() {
         <div className="flex h-16 items-center justify-between gap-3 border-b border-border px-4 md:justify-center md:px-0 lg:justify-start">
           <Link
             href="/"
-            aria-label="FlowForge — ir para a página inicial"
+            aria-label="Forja Fluxo — ir para a página inicial"
             className="flex items-center gap-2.5"
           >
             <span
@@ -123,7 +123,7 @@ export function Sidebar() {
               F
             </span>
             <span className="text-sm font-semibold text-foreground md:sr-only lg:not-sr-only">
-              FlowForge
+              Forja Fluxo
             </span>
           </Link>
           <Button
