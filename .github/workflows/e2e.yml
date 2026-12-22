@@ -1,0 +1,80 @@
+name: E2E Tests
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: flowforge
+          POSTGRES_USER: flowforge
+          POSTGRES_PASSWORD: flowforge_dev
+        ports:
+          - 5433:5432
+        health-cmd: pg_isready -U flowforge -d flowforge
+        health-interval: 10s
+        health-timeout: 5s
+        health-retries: 5
+        options: >-
+          --health-start-period=10s
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Package backend
+        working-directory: backend
+        run: mvn -B -q package -DskipTests
+
+      - name: Wait for health endpoint
+        working-directory: backend
+        run: |
+          java -jar target/*.jar &
+          sleep 5
+          until curl --retry 30 --retry-delay 2 --retry-connrefused http://localhost:8080/api/health; do
+            sleep 2
+          done
+          echo "Backend is healthy"
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8080
+
+      - name: Run E2E tests
+        working-directory: frontend
+        run: npx playwright test
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8080
