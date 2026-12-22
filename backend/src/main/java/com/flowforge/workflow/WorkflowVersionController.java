@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import com.flowforge.workflow.dto.WorkflowVersionGraphDataDTO;
 import com.flowforge.workflow.dto.WorkflowVersionResponse;
+import com.flowforge.workflow.dto.ValidationResult;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -108,6 +109,22 @@ public class WorkflowVersionController {
             @PathVariable UUID versionId,
             @RequestBody WorkflowVersionGraphDataDTO graphData) {
         return ResponseEntity.ok(workflowVersionService.saveGraphData(workflowId, versionId, graphData));
+    }
+
+    /**
+     * Valida os dados do grafo sem salvar.
+     * 200 com o resultado da validação (valid=true se sem erros) — inclusive
+     * para grafos acima do limite defensivo, que respondem com issue ERROR de
+     * código estável {@code GRAPH_TOO_LARGE} ({@link WorkflowValidationService}).
+     * 401 sem Bearer; 404 se a versão não for encontrada ou sem permissão.
+     * Não exige status DRAFT: DRAFT/ACTIVE/ARCHIVED validam normalmente (200).
+     */
+    @PostMapping("/{versionId}/validate")
+    public ResponseEntity<ValidationResult> validate(
+            @PathVariable UUID workflowId,
+            @PathVariable UUID versionId,
+            @RequestBody WorkflowVersionGraphDataDTO graphData) {
+        return ResponseEntity.ok(workflowVersionService.validate(workflowId, versionId, graphData));
     }
 
     /** Clamp de size [1, 100] + página nunca negativa + ordenação fixa da API. */

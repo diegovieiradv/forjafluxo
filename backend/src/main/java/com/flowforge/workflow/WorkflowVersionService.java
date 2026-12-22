@@ -19,6 +19,7 @@ import com.flowforge.domain.repository.WorkflowRepository;
 import com.flowforge.domain.repository.WorkflowVersionRepository;
 import com.flowforge.workflow.dto.ConnectionDTO;
 import com.flowforge.workflow.dto.NodeDTO;
+import com.flowforge.workflow.dto.ValidationResult;
 import com.flowforge.workflow.dto.WorkflowVersionGraphDataDTO;
 import com.flowforge.workflow.dto.WorkflowVersionResponse;
 
@@ -78,17 +79,20 @@ public class WorkflowVersionService {
     private final NodeRepository nodeRepository;
     private final ConnectionRepository connectionRepository;
     private final CurrentUser currentUser;
+    private final WorkflowValidationService validationService;
 
     public WorkflowVersionService(WorkflowRepository workflowRepository,
             WorkflowVersionRepository workflowVersionRepository,
             NodeRepository nodeRepository,
             ConnectionRepository connectionRepository,
-            CurrentUser currentUser) {
+            CurrentUser currentUser,
+            WorkflowValidationService validationService) {
         this.workflowRepository = workflowRepository;
         this.workflowVersionRepository = workflowVersionRepository;
         this.nodeRepository = nodeRepository;
         this.connectionRepository = connectionRepository;
         this.currentUser = currentUser;
+        this.validationService = validationService;
     }
 
     /**
@@ -288,9 +292,28 @@ public class WorkflowVersionService {
     }
 
     /**
+     * Valida os dados do grafo sem salvá-los.
+     * Retorna um ValidationResult com erros e warnings (read-only, não muta).
+     * - 200 com resultado para todos os estados (draft, active, archived).
+     * - 404 se a versão não for encontrada ou sem permissão.
+     */
+    @Transactional(readOnly = true)
+    public ValidationResult validate(UUID workflowId, UUID versionId, WorkflowVersionGraphDataDTO graphData) {
+        // Valida ownership (404 se não existir)
+        WorkflowVersion version = findOwnedVersion(workflowId, versionId);
+        
+        // Usa o serviço de validação separado (read-only)
+        return validationService.validate(graphData, version.getId());
+    }
+
+    /**
      * Valida a integridade dos dados do grafo → {@link InvalidGraphDataException} (400).
      * Verifica:
      * - Listas de nós/conexões presentes e sem elementos {@code null}
+     * - Tamanho defensivo do grafo ({@code GRAPH_TOO_LARGE}: mesmo limite de
+     *   {@link WorkflowValidationService}, aplicado também à gravação para o
+     *   contrato ficar coerente — a validação marca oversized como ERROR, então
+     *   o save não pode persistir o que a validação rejeita)
      * - {@code nodeKey}/{@code nodeType} não-nulos, não-brancos e dentro do limite
      *   da coluna ({@value #MAX_GRAPH_TEXT_LENGTH})
      * - Não há chaves de nós duplicadas
@@ -309,6 +332,20 @@ public class WorkflowVersionService {
     void validateGraphData(WorkflowVersionGraphDataDTO graphData) {
         if (graphData == null || graphData.nodes() == null || graphData.connections() == null) {
             throw new InvalidGraphDataException("Graph data must include nodes and connections");
+        }
+
+        // GRAPH_TOO_LARGE: mesmo contrato do endpoint /validate, aqui como 400.
+        // Sem esta trava, o save aceitaria um grafo que a validação declara ERROR
+        // e a versão gravada jamais passaria em uma validação futura.
+        if (graphData.nodes().size() > WorkflowValidationService.MAX_NODES) {
+            throw new InvalidGraphDataException("GRAPH_TOO_LARGE: graph has "
+                    + graphData.nodes().size() + " nodes but the maximum allowed is "
+                    + WorkflowValidationService.MAX_NODES);
+        }
+        if (graphData.connections().size() > WorkflowValidationService.MAX_CONNECTIONS) {
+            throw new InvalidGraphDataException("GRAPH_TOO_LARGE: graph has "
+                    + graphData.connections().size() + " connections but the maximum allowed is "
+                    + WorkflowValidationService.MAX_CONNECTIONS);
         }
 
         // Elementos das listas precisam existir: um null estouraria NPE (→500) no mapping
