@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -8,14 +8,22 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  type Edge as RFEdge,
   type EdgeChange,
   type IsValidConnection,
+  type Node as RFNode,
   type NodeChange,
   type OnConnect,
   type OnConnectEnd,
 } from "@xyflow/react";
-import type { FlowEdge, FlowNode } from "./flow-node-types";
+import type { FlowEdge, FlowNode, FlowNodeData } from "./flow-node-types";
 import { nodeTypes } from "./node-components";
+
+/**
+ * Type alias for ReactFlow's Node that preserves FlowNodeData typing.
+ * ReactFlow expects generic Node<T>, and we need to pass FlowNodeData.
+ */
+type RFNodeWithFlowData = RFNode<FlowNodeData>;
 
 /**
  * Rótulos PT-BR dos controles do canvas. Os defaults da lib são em inglês e as
@@ -36,6 +44,19 @@ const CONTROLS_ARIA_LABELS = {
  */
 const FIT_VIEW_OPTIONS = { maxZoom: 1 } as const;
 
+/**
+ * Opções para o fitView do React Flow.
+ * Definidas localmente pois não são exportadas por @xyflow/react.
+ * Exportado para uso em editor-workspace.tsx.
+ */
+export type FitViewOpts = {
+  nodes?: unknown[];
+  duration?: number;
+  maxZoom?: number;
+  minZoom?: number;
+  padding?: number;
+};
+
 interface EditorCanvasProps {
   nodes: FlowNode[];
   edges: FlowEdge[];
@@ -49,6 +70,8 @@ interface EditorCanvasProps {
   onConnectEnd: OnConnectEnd;
   /** Mesmo predicado usado em `onConnect`: impede soltar um link inválido. */
   isValidConnection: IsValidConnection<FlowEdge>;
+  /** Callback opcional para receber a instância do React Flow. */
+  onInit?: (instance: { fitView: (opts?: FitViewOpts) => void }) => void;
 }
 
 /**
@@ -62,9 +85,11 @@ interface EditorCanvasProps {
  * render faria o store ressincronizar em loop.
  */
 export function EditorCanvas(props: EditorCanvasProps) {
+  const { onInit, ...rest } = props;
+
   return (
     <ReactFlowProvider>
-      <FlowGraph {...props} />
+      <FlowGraph {...rest} onInit={onInit} />
     </ReactFlowProvider>
   );
 }
@@ -77,7 +102,29 @@ function FlowGraph({
   onConnect,
   onConnectEnd,
   isValidConnection,
+  onInit,
 }: EditorCanvasProps) {
+  const reactFlowInstance = useReactFlow();
+  const onInitCalled = useRef(false);
+
+  // Chama o callback onInit apenas uma vez
+  useEffect(() => {
+    if (!onInitCalled.current) {
+      onInitCalled.current = true;
+      if (onInit) {
+        // Passa apenas o que precisamos: fitView com um tipo mais flexível
+        onInit({
+          fitView: (opts?: { nodes?: unknown[]; duration?: number }) => {
+            reactFlowInstance.fitView({
+              ...opts,
+              nodes: opts?.nodes as RFNodeWithFlowData[] | undefined,
+            } as Parameters<typeof reactFlowInstance.fitView>[0]);
+          },
+        });
+      }
+    }
+  }, [onInit, reactFlowInstance]);
+
   const { fitView } = useReactFlow();
   const nodeCount = nodes.length;
 
@@ -91,12 +138,12 @@ function FlowGraph({
   }, [nodeCount, fitView]);
 
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
+    <ReactFlow<RFNodeWithFlowData, RFEdge>
+      nodes={nodes as unknown as RFNodeWithFlowData[]}
+      edges={edges as unknown as RFEdge[]}
       nodeTypes={nodeTypes}
-      onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
+      onNodesChange={onNodesChange as (changes: NodeChange<RFNodeWithFlowData>[]) => void}
+      onEdgesChange={onEdgesChange as (changes: EdgeChange<RFEdge>[]) => void}
       onConnect={onConnect}
       onConnectEnd={onConnectEnd}
       isValidConnection={isValidConnection}

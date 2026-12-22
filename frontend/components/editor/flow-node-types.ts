@@ -70,6 +70,17 @@ export const CONDITION_OPERATORS: readonly ConditionOperator[] = [
 /** Par chave/valor de um cabeçalho HTTP customizado. */
 export type HeaderPair = { key: string; value: string };
 
+/**
+ * Campos de UI/Validação que NÃO são persistidos no backend.
+ * São transitentos e adicionados dinamicamente após validação.
+ */
+export interface FlowNodeValidationData {
+  /** Contagem de erros vinculados a este nó (apenas para UI). */
+  validationErrors?: number;
+  /** Contagem de avisos vinculados a este nó (apenas para UI). */
+  validationWarnings?: number;
+}
+
 /*
  * Os membros do union são `type` aliases (e não `interface`): só aliases de
  * objeto recebem implicit index signature, que é o que permite `FlowNodeData`
@@ -79,6 +90,9 @@ export type ManualTriggerConfig = {
   type: "manualTrigger";
   label: string;
   description?: string;
+  // Campos de validação transitentes
+  validationErrors?: number;
+  validationWarnings?: number;
 };
 
 export type WebhookTriggerConfig = {
@@ -86,6 +100,9 @@ export type WebhookTriggerConfig = {
   label: string;
   description?: string;
   httpMethod: HttpMethod;
+  // Campos de validação transitentes
+  validationErrors?: number;
+  validationWarnings?: number;
 };
 
 export type HttpRequestConfig = {
@@ -95,6 +112,9 @@ export type HttpRequestConfig = {
   httpMethod: HttpMethod;
   timeoutMs: number;
   headers: HeaderPair[];
+  // Campos de validação transitentes
+  validationErrors?: number;
+  validationWarnings?: number;
 };
 
 export type ConditionConfig = {
@@ -104,12 +124,18 @@ export type ConditionConfig = {
   field: string;
   operator: ConditionOperator;
   value: string;
+  // Campos de validação transitentes
+  validationErrors?: number;
+  validationWarnings?: number;
 };
 
 /**
  * Dados do nó: union discriminada por `type`, com o MESMO valor gravado em
  * `node.type` — o discriminador permite narrowing em runtime no painel e na
  * validação, sem casts.
+ *
+ * Campos `validationErrors` e `validationWarnings` são OPCIONAIS e TRANSIENTES:
+ * são adicionados após validação e NÃO persistidos no backend.
  */
 export type FlowNodeData =
   | ManualTriggerConfig

@@ -1,4 +1,4 @@
-import type { NodeDTO, WorkflowVersionGraphDataDTO } from "@/lib/api/endpoints";
+import type { NodeDTO, ValidationResult, WorkflowVersionGraphDataDTO } from "@/lib/api/endpoints";
 import {
   FLOW_NODE_CATALOG,
   type FlowEdge,
@@ -122,7 +122,17 @@ export function deserializeGraph(dto: WorkflowVersionGraphDataDTO): Deserialized
  * separada, e o backend só exige unicidade dentro da versão (UUID garante).
  * Handles e metadados ausentes viram `null` — o formato do backend não tem
  * `undefined`.
+ *
+ * Campos de validação (validationErrors, validationWarnings) são
+ * transitentos e NÃO são incluídos no `config` persistido.
  */
+function serializeNodeData(data: FlowNodeData): Record<string, unknown> {
+  const coreData = { ...(data as Record<string, unknown>) };
+  delete coreData.validationErrors;
+  delete coreData.validationWarnings;
+  return coreData;
+}
+
 export function serializeGraph(
   versionId: string,
   nodes: FlowNode[],
@@ -136,7 +146,7 @@ export function serializeGraph(
       nodeType: node.type,
       positionX: node.position.x,
       positionY: node.position.y,
-      config: node.data,
+      config: serializeNodeData(node.data),
     })),
     connections: edges.map((edge) => ({
       id: edge.id,
@@ -166,7 +176,8 @@ export function graphSnapshot(nodes: FlowNode[], edges: FlowEdge[]): string {
       node.type,
       node.position.x,
       node.position.y,
-      node.data,
+      // Usa serializeNodeData para ignorar campos temporários (validationErrors/Warnings)
+      serializeNodeData(node.data),
     ]),
     edges: edges.map((edge) => [
       edge.id,
@@ -176,4 +187,43 @@ export function graphSnapshot(nodes: FlowNode[], edges: FlowEdge[]): string {
       edge.targetHandle ?? null,
     ]),
   });
+}
+
+/**
+ * Calcula os contadores de erros e avisos por nó a partir do resultado de validação.
+ * 
+ * Agrupa as issues por nodeId e ignora as que não têm nodeId (problemas gerais).
+ * Retorna um Map onde cada chave é um nodeId e o valor tem os contadores.
+ * 
+ * @param result O resultado da validação do workflow (pode ser null)
+ * @returns Map<nodeId, { errors: number; warnings: number }>
+ */
+export function computeNodeValidationCounts(
+  result: ValidationResult | null,
+): Map<string, { errors: number; warnings: number }> {
+  const counts = new Map<string, { errors: number; warnings: number }>();
+
+  if (!result) return counts;
+
+  const allIssues = [...result.errors, ...result.warnings];
+
+  for (const issue of allIssues) {
+    if (!issue.nodeId) continue;
+
+    const current = counts.get(issue.nodeId);
+    if (current) {
+      if (issue.severity === "ERROR") {
+        current.errors += 1;
+      } else {
+        current.warnings += 1;
+      }
+    } else {
+      counts.set(issue.nodeId, {
+        errors: issue.severity === "ERROR" ? 1 : 0,
+        warnings: issue.severity === "WARNING" ? 1 : 0,
+      });
+    }
+  }
+
+  return counts;
 }

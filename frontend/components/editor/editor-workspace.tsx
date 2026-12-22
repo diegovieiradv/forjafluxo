@@ -1,5 +1,4 @@
-"use client";
-
+﻿"use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   addEdge,
@@ -15,7 +14,7 @@ import { Trash2 } from "lucide-react";
 import { saveGraph } from "@/lib/api/endpoints";
 import { toFriendlyError } from "@/lib/api/errors";
 import { Button } from "@/components/ui/button";
-import { EditorCanvas } from "./editor-canvas";
+import { EditorCanvas, type FitViewOpts } from "./editor-canvas";
 import { NodeLibrary } from "./node-library";
 import { NodePropertiesPanel } from "./node-properties-panel";
 import {
@@ -29,10 +28,16 @@ import {
 } from "./flow-rules";
 import type { FlowEdge, FlowNode, FlowNodeType } from "./flow-node-types";
 import {
+  computeNodeValidationCounts,
   graphSnapshot,
   serializeGraph,
   type DeserializedGraph,
 } from "./graph-persistence";
+import { selectOnlyNode } from "./node-navigation";
+import { WorkflowValidationSection } from "./workflow-validation-section";
+import {
+  useWorkflowValidation,
+} from "./use-workflow-validation";
 
 /** Estado de persistência que o workspace empurra para a página (header). */
 export interface EditorSaveStatus {
@@ -84,7 +89,7 @@ function isNodeRemoveChange(change: NodeChange<FlowNode>): change is NodeRemoveC
  * de "não salvo" é um snapshot do conteúdo persistível — ver `graphSnapshot`.
  *
  * Importado dinamicamente com `ssr: false` na página da rota — o canvas é uma
- * superfície de DOM puro e só é montado no browser.
+ * superfície de DOM pura e só é montado no browser.
  */
 export function EditorWorkspace({
   libraryOpen,
@@ -135,6 +140,78 @@ export function EditorWorkspace({
     [nodes, edges],
   );
   const dirty = currentSnapshot !== savedSnapshot;
+
+  /*
+   * Estado de validação via hook - gerenciado separadamente do savedSnapshot.
+   * O hook usa validationSnapshotRef para comparar com o snapshot no momento
+   * da validação, não com o savedSnapshot.
+   */
+  const { validationState, handleValidate } = useWorkflowValidation({
+    workflowId,
+    versionId,
+    nodes,
+    edges,
+  });
+
+  /*
+   * Aplica contadores de validação aos nós quando há resultados.
+   * Não invalida o snapshot porque validationErrors/Warnings não são persistidos.
+   */
+  useEffect(() => {
+    if (validationState.status === "results" || validationState.status === "success") {
+      const counters = computeNodeValidationCounts(validationState.result);
+      setNodes((current) =>
+        current.map((node) => {
+          const counts = counters.get(node.id);
+          if (counts) {
+            return {
+              ...node,
+              data: {
+                ...node.data,
+                validationErrors: counts.errors,
+                validationWarnings: counts.warnings,
+              },
+            };
+          }
+          /*
+           * Nó sem issues vinculados nesta validação: remove os contadores da
+           * validação anterior (mesmo padrão do branch idle) — sem isso o badge
+           * antigo nunca seria limpo e persistiria até uma invalidação.
+           */
+          if (
+            !("validationErrors" in node.data) &&
+            !("validationWarnings" in node.data)
+          ) {
+            return node;
+          }
+          const restData = { ...(node.data as Record<string, unknown>) };
+          delete restData.validationErrors;
+          delete restData.validationWarnings;
+          return {
+            ...node,
+            data: restData as FlowNode["data"],
+          };
+        }),
+      );
+    } else if (validationState.status === "idle") {
+      // Limpa os contadores quando volta ao estado idle
+      setNodes((current) => {
+        // Only map if there are validation fields to remove
+        if (!current.some((n) => "validationErrors" in n.data || "validationWarnings" in n.data)) {
+          return current;
+        }
+        return current.map((node) => {
+          const restData = { ...(node.data as Record<string, unknown>) };
+          delete restData.validationErrors;
+          delete restData.validationWarnings;
+          return {
+            ...node,
+            data: restData as FlowNode["data"],
+          };
+        });
+      });
+    }
+  }, [validationState, setNodes]);
 
   /*
    * Empurra o estado de persistência para a página (que liga o botão do
@@ -201,7 +278,7 @@ export function EditorWorkspace({
      * fora da ordem de Tab, então só recebe foco programático; (c) não é o
      * botão "Remover", que é desabilitado junto com a seleção e não aceita
      * foco; e (d) não mexe em `ReactFlowProvider`/`Controls` — só a div
-     * embrulhadora ganha `tabIndex`. Só roda quando algo realmente saiu, e a
+     * embrulhandora ganha `tabIndex`. Só roda quando algo realmente saiu, e a
      * biblioteca/drawer apenas ADICIONA nós, então nunca disputa este foco
      * nem o `closeAndRefocus` do drawer é afetado.
      */
@@ -253,6 +330,34 @@ export function EditorWorkspace({
       setNodes((current) => updateNodeConfig(current, nodeId, patch));
     },
     [setNodes],
+  );
+
+  /**
+   * Navega até um nó específico: seleciona-o e centraliza a visualização.
+   */
+  const reactFlowInstanceRef = useRef<{ fitView: (opts?: FitViewOpts) => void } | null>(null);
+  const setReactFlowInstance = useCallback((instance: { fitView: (opts?: FitViewOpts) => void }) => {
+    reactFlowInstanceRef.current = instance;
+  }, []);
+
+  const handleNavigateToNode = useCallback(
+    (nodeId: string) => {
+      const node = nodes.find((n) => n.id === nodeId);
+      if (!node) return;
+
+      // Seleciona apenas este nó usando a função pura de navegação
+      setNodes((current) => {
+        const updated = selectOnlyNode(current, nodeId);
+        // selectOnlyNode retorna null se não encontrou, ou o próprio array se já estava correto
+        return updated ?? current;
+      });
+
+      // Centraliza via React Flow instance
+      if (reactFlowInstanceRef.current) {
+        reactFlowInstanceRef.current.fitView({ nodes: [node], duration: 300 });
+      }
+    },
+    [nodes, setNodes],
   );
 
   /**
@@ -413,7 +518,7 @@ export function EditorWorkspace({
             ) : null}
             {dirty ? (
               <p className="text-xs text-foreground-muted">
-                Alterações nesta etapa não são salvas.
+                Alterações não salvas — use Salvar no cabeçalho para persistir.
               </p>
             ) : null}
             <p role="status" aria-live="polite" className="text-xs text-foreground-secondary">
@@ -452,8 +557,25 @@ export function EditorWorkspace({
             onConnect={handleConnect}
             onConnectEnd={handleConnectEnd}
             isValidConnection={isValidConnection}
+            onInit={setReactFlowInstance}
           />
         </div>
+
+        {/*
+          Seção de validação (Modelo D Híbrido): filha da coluna vertical,
+          imediatamente ABAIXO do canvas. A raiz é uma flex ROW — como quarta
+          filha com `w-full` (flex-basis 100% no eixo principal) ela consumia
+          toda a largura e colapsava a coluna do canvas para 0px.
+        */}
+        <section className="border-t border-border bg-surface px-4 py-3 lg:pl-0">
+          <WorkflowValidationSection
+            status={validationState.status}
+            result={validationState.result}
+            networkError={validationState.networkError}
+            onValidate={handleValidate}
+            onNavigateToNode={handleNavigateToNode}
+          />
+        </section>
       </div>
 
       {/* Painel de configuração: coluna direita (drawer abaixo de lg). Último

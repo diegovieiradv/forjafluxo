@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+﻿import { apiRequest } from "./client";
 
 /**
  * Funções tipadas dos contratos reais do backend (auditados no código Java).
@@ -247,3 +247,34 @@ export function saveGraph(
     { method: "POST", body: graphData },
   );
 }
+
+/* ------------------------------------------------------------- validation */
+
+export interface ValidationIssue {
+  code: string;
+  message: string;
+  nodeId: string | null;
+  edgeId: string | null;
+  severity: "ERROR" | "WARNING";
+}
+
+export interface ValidationResult {
+  valid: boolean;
+  errors: ValidationIssue[];
+  warnings: ValidationIssue[];
+  versionId: string;
+  validatedAt: string;
+}
+
+export function validateWorkflow(
+  workflowId: string,
+  versionId: string,
+  graphData: WorkflowVersionGraphDataDTO,
+  signal?: AbortSignal,
+): Promise<ValidationResult> {
+  return apiRequest<ValidationResult>(
+    `/api/workflows/${encodeURIComponent(workflowId)}/versions/${encodeURIComponent(versionId)}/validate`,
+    { method: "POST", body: graphData, signal },
+  );
+}
+

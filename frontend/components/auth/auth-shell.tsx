@@ -29,14 +29,14 @@ export function AuthShell({ title, description, children, footer }: AuthShellPro
 
       <header className="border-b border-border">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
-          <Link href="/" aria-label="FlowForge — página inicial" className="flex items-center gap-2.5">
+          <Link href="/" aria-label="Forja Fluxo — página inicial" className="flex items-center gap-2.5">
             <span
               aria-hidden="true"
               className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-xs font-bold text-background"
             >
               F
             </span>
-            <span className="text-sm font-semibold text-foreground">FlowForge</span>
+            <span className="text-sm font-semibold text-foreground">Forja Fluxo</span>
           </Link>
 
           <Link

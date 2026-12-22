@@ -12,9 +12,11 @@ export default defineConfig({
     alias: [{ find: /^@\//, replacement: `${join(root, "/")}` }],
   },
   test: {
-    environment: "node",
-    include: ["lib/**/*.test.ts", "components/**/*.test.ts", "app/**/*.test.ts"],
+    environment: "jsdom",
+    setupFiles: ["./vitest.setup.ts"],
+    include: ["lib/**/*.test.ts", "components/**/*.test.ts", "app/**/*.test.ts", "components/**/*.test.tsx", "app/**/*.test.tsx"],
     exclude: ["node_modules/**", ".next/**"],
+    globals: true,
     // Base URL da API para os testes de camada HTTP (nunca é chamada de verdade).
     env: {
       NEXT_PUBLIC_API_URL: "http://api.test",

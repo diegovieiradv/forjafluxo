@@ -8,6 +8,7 @@ import {
   type FlowNode,
   type FlowNodeDefinition,
 } from "./flow-node-types";
+import { NodeValidationBadge } from "./node-validation-badge";
 
 /**
  * Cards dos nós do canvas.
@@ -26,12 +27,17 @@ function FlowNodeCard({ definition, data, selected }: FlowNodeCardProps) {
   return (
     <div
       className={[
-        "w-48 rounded-lg border bg-surface px-3 py-2.5 shadow-sm",
+        "w-48 rounded-lg border bg-surface px-3 py-2.5 shadow-sm relative",
         selected
           ? "border-accent ring-2 ring-accent/40"
           : "border-border hover:border-foreground-muted",
       ].join(" ")}
     >
+      {/* Badge de validação - posicionado no canto superior direito */}
+      <NodeValidationBadge
+        errors={data.validationErrors ?? 0}
+        warnings={data.validationWarnings ?? 0}
+      />
       <div className="flex items-center gap-2">
         <span
           aria-hidden="true"
