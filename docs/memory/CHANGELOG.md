@@ -67,6 +67,26 @@ Status atual (2026-12-14):
 - **Pendentes**: 1 (bloqueado aguardando aprovação)
 - **Planejados**: 10
 
+## Marco — Publicação oficial e correção de CI (24/12/2026)
+
+| Item | Data | Status |
+|------|------|--------|
+| Repositório `forjafluxo` PUBLIC confirmado | 2026-12-24 | ✅ |
+| Push de `master` sincronizada com `origin/master` (`a914966`) | 2026-12-24 | ✅ |
+| Correção health-check `postgres` em `ci-backend.yml` e `e2e.yml` | 2026-12-24 | ✅ |
+| CI Backend #2 (`a914966`) | 2026-12-24 | ✅ SUCCESS |
+| CI Frontend #2 (`a914966`) | 2026-12-24 | ✅ SUCCESS |
+| E2E Tests (executado antes da correção, `d5ad165`) | 2026-12-22 | ❌ FAILURE — reexecução pendente |
+| Limpeza de imports (`E2E-01-editor-acesso.spec.ts`, `playwright.config.ts`) | 2026-12-28 | ✅ local |
+
+## Marco — Transferência de executor (28/12/2026)
+
+| Item | Data | Detalhes |
+|------|------|----------|
+| Decisão D-015 | 2026-12-28 | Executor **OpenCode → Dot** (determinação do proprietário) |
+| Consolidação da memória | 2026-12-28 | `DECISIONS.md`, `CURRENT_STATUS.md`, `CHANGELOG.md` atualizados |
+| Checkpoint de transferência | 2026-12-28 | `docs/checkpoints/002-checkpoint-publicacao-oficial.md` |
+
 ## Pendências para publicação
 
 - [x] CONFIGURAR repositório `forjafluxo` no GitHub (dono: diegovieiradv)
@@ -75,6 +95,5 @@ Status atual (2026-12-14):
 - [x] ATUALIZAR docs/README.md (+ docs/api.md, docs/frontend.md)
 - [x] VERSIONAR screenshots E2E
 - [x] CONFIGURAR workflow_dispatch para E2E
-
-> Restam: commit/push (Git Manager) e confirmação do remote — esta cópia
-> local não tem `git remote` configurado.
+- [x] CONFIGURAR `git remote` e sincronizar `master` com `origin/master` (24/12/2026)
+- [ ] REEXECUTAR E2E após a correção de CI (run atual é anterior ao fix `a914966`)

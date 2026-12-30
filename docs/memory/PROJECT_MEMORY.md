@@ -149,10 +149,12 @@ Documentado: frontend aceita valor vazio (`NEXT_PUBLIC_API_URL=""` como DRAFT pe
 - [x] `docs/README.md` atualizado (índice) + `docs/api.md` criado (contratos
       REST) + `docs/frontend.md` sincronizado com o código
 
-> Observação honesta: os arquivos ainda não estão commitados neste working
-> tree (o commit de fechamento é responsabilidade do Git Manager). O repositório
-> remoto `forjafluxo` não está configurado como `git remote` nesta cópia local
-> — a publicação remota não pôde ser verificada a partir daqui.
+> **Estado verificado em 24/12/2026**: `git remote` `origin`
+> (`https://github.com/diegovieiradv/forjafluxo`) configurado; `master`
+> sincronizada com `origin/master` no commit `a914966`; repositório **PUBLIC**;
+> CI Backend ✅ e CI Frontend ✅ sobre `a914966`. As notas anteriores sobre
+> working tree não commitado e ausência de remote registram o estado histórico
+> anterior a essa verificação.
 
 ## Estado atual da série
 
@@ -256,6 +258,14 @@ Este projeto adota o **Prompt Mestre 2.3** como metodologia de desenvolvimento. 
 - Backend não expõe métricas agregadas — use `totalElements`
 - Não inventar fatos: usar apenas dados documentados
 
+## Transferência de executor (D-015, 2026-12-28)
+
+- Executor: **OpenCode → Dot** (determinação do proprietário).
+- Ponto exato de retomada: `docs/checkpoints/002-checkpoint-publicacao-oficial.md`.
+- Pendência principal na retomada: reexecutar o workflow E2E após a correção
+  `a914966` (run atual de 22/12/2026 é anterior ao fix).
+
 **Resumo:** fonte canônica da memória do projeto — 15/26 = 57,69% (Prompt 16
-bloqueado; Prompt 15.3 em revisão). Leia/escreva memória exclusivamente neste
-arquivo (e nos demais documentos de `docs/memory/`).
+bloqueado; Prompt 15.3 em revisão; repositório PUBLIC com CI Backend/Frontend
+aprovados, E2E pendente de reexecução). Executor: Dot (D-015). Leia/escreva
+memória exclusivamente neste arquivo (e nos demais documentos de `docs/memory/`).

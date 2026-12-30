@@ -93,6 +93,12 @@
   - Frontend: 150 testes
   - E2E: 12 testes
 
+### D-015: Substituição do executor OpenCode → Dot
+- **Data**: 2026-12-28
+- **Decisão**: O proprietário determinou que o desenvolvimento do projeto Forja Fluxo continuará utilizando o Dot como executor, em substituição ao OpenCode
+- **Racional**: Transferência de executor para continuidade do desenvolvimento
+- **Consequências**: Todo o trabalho legítimo deve ser consolidado e publicado antes da transferência
+
 ## Decisões não detalhadas (sem IDs específico)
 
 As seguintes decisões estão implícitas na documentação anterior, mas não tiveram IDs explícitos até o momento:

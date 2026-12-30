@@ -74,10 +74,11 @@
 - [x] Screenshots E2E versionados em `frontend/e2e/artifacts/`
 - [x] E2E como workflow_dispatch manual
 
-> Restam apenas operações de Git (commit/push pelo Git Manager) e a
-> verificação do repositório remoto — esta cópia local **não possui `git
-> remote` configurado**, então a publicação no GitHub não pôde ser confirmada
-> a partir daqui.
+> **Atualização (2026-12-24)**: o `git remote` `origin`
+> (`https://github.com/diegovieiradv/forjafluxo`) está configurado e a
+> branch `master` está sincronizada com `origin/master` no commit
+> `a914966`. O repositório foi confirmado **PUBLIC**. A nota acima registra
+> o estado histórico anterior à configuração do remote.
 
 ## Status de homologação (Prompt 15)
 
@@ -94,3 +95,28 @@
 ### Divergência URL Frontend/Backend (Prompt 15)
 
 O frontend aceita URL vazia como `NEXT_PUBLIC_API_URL=""` (modo DRAFT permitido), enquanto o backend rejeita URL vazia como `INVALID_URL`. **O backend NÃO foi corrigido** — decisão explícita do usuário mantida.
+
+## Status dos workflows GitHub Actions (após correção — 2026-12-24)
+
+| Workflow | Run | Commit | Data | Status |
+|----------|-----|--------|------|--------|
+| CI Backend | #2 | `a914966` | 2026-12-24 | ✅ SUCCESS |
+| CI Frontend | #2 | `a914966` | 2026-12-24 | ✅ SUCCESS |
+| E2E Tests | #1 | `d5ad165` | 2026-12-22 | ❌ FAILURE (executado ANTES da correção) |
+
+- **Correção aplicada** em `a914966`: propriedades `health-*` movidas para o
+  bloco `options` do serviço `postgres` em `ci-backend.yml` e `e2e.yml`
+  (propriedades top-level inválidas causavam a falha).
+- **Pendência**: o E2E **não foi reexecutado após a correção** — o último run
+  é anterior ao fix. Nova execução via `workflow_dispatch` é necessária.
+
+## Transferência de executor (D-015)
+
+- **Data**: 2026-12-28
+- **Decisão**: o desenvolvimento passa a utilizar o **Dot** como executor, em
+  substituição ao **OpenCode** (decisão do proprietário).
+- **Situação**: trabalho legítimo consolidado e publicado antes da
+  transferência; checkpoint `docs/checkpoints/002-checkpoint-publicacao-oficial.md`
+  registra o ponto exato de retomada.
+- **Estado do repositório na transferência**: branch `master` sincronizada com
+  `origin/master`, HEAD `a914966`, 29 commits, repositório **PUBLIC**.
