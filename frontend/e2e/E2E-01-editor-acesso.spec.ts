@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   canvas,
   expectCanvasAndValidationLayout,
-  graphConnection,
+
   graphNode,
   loginViaUI,
   nodeByLabel,

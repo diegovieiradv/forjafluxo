@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { BASE_URL, FRONTEND_PORT } from "./e2e/env";
+import { BASE_URL } from "./e2e/env";
 
 /**
  * Configuração da homologação E2E (Gate 4 — Prompt 15.2).
