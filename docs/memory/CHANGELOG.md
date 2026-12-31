@@ -105,3 +105,15 @@ Status atual (2026-12-14):
 - Gate 1 efetivamente concluído; Gate 2 sem falhas, correções desnecessárias. 341 testes comprovados. Não foi alterado código funcional.
 - Gate 3 bloqueia a homologação definitiva: 30 avisos Maven únicos (10 críticos, 9 altos, 11 moderados; 105 dependências resolvidas, 31 pares artefato/aviso), sem confirmação de explorabilidade; frontend 3 ocorrências de desenvolvimento, zero de produção. Gitleaks sem achados. Ver avaliação e referências na [memória canônica](PROJECT_MEMORY.md#prompt-1548--homologação-técnica-e-segurança-30122026-brt).
 - Revisão das futuras correções de segurança e validação final pendentes; checkpoint 003 não criado. **HOMOLOGAÇÃO BLOQUEADA.** Próxima decisão: estratégia autorizada de segurança e nova validação dos três workflows. Progresso funcional inalterado (15/26; 57,69%). Prompt 16 continua bloqueado.
+
+
+## Marco — Prompt 15.4.9: correção gradual de segurança (30/12/2026 BRT)
+
+Base oficial `a87c00739fd6659cdd69309f48901ffd678fb0a7` (32 commits). D-016: opção B aprovada; quatro grupos Java e dois de desenvolvimento frontend corrigidos sem alterar implementação, arquitetura, testes, migrations, contratos, autenticação/armazenamento de tokens ou workflows. Commits técnicos [`39df818e769fdb3a5f94f1b7aec128633347e443`](https://github.com/diegovieiradv/forjafluxo/commit/39df818e769fdb3a5f94f1b7aec128633347e443) e [`0a55ed53ac0c2d2bf5dd18d7ad7b3dc0c4ef47f1`](https://github.com/diegovieiradv/forjafluxo/commit/0a55ed53ac0c2d2bf5dd18d7ad7b3dc0c4ef47f1), publicados fast-forward em master. SHA técnico `0a55ed53ac0c2d2bf5dd18d7ad7b3dc0c4ef47f1` (34 commits).
+
+- [CI Backend 52879805584](https://github.com/diegovieiradv/forjafluxo/actions/runs/52879805584), job 163705467961: SUCCESS 179/179, 0 falhas/erros/skips, PostgreSQL 17.12, 5433.
+- [CI Frontend 52879805571](https://github.com/diegovieiradv/forjafluxo/actions/runs/52879805571), job 163705468101: SUCCESS 150/150, lint/build/typecheck e 0 vulnerabilidades no npm ci; Node v22.24.0, atende jsdom.
+- [E2E Tests 52879810580](https://github.com/diegovieiradv/forjafluxo/actions/runs/52879810580), job 163705489444: SUCCESS, `workflow_dispatch`, PostgreSQL 17.12, health UP real, frontend npm 0, build e 12/12 Playwright Chromium em 31,0 s.
+
+341 testes oficiais aprovados sobre a mesma revisão técnica. Não confundir validação funcional com homologação definitiva. Maven/OSV: 105 artefatos, 31→10 pares, 30→9 avisos únicos (21 corrigidos históricos, 4 críticos/2 altos/3 moderados por GHAD remanescentes Spring). npm: 3 dev→0 e produção 0→0. Nenhum segredo encontrado no histórico/staged, sem supressão de alertas. Spring Boot 3.5.16, Framework 6.2.19 e Security 6.5.11 mantidos; sem migração major ou suporte pago. Matriz classifica os nove por condições ausentes no estado atual, mas a linha OSS encerrada e avisos oficiais suplementares mantêm risco residual; nova avaliação e decisão necessária do proprietário. **HOMOLOGAÇÃO BLOQUEADA**. Não criar CP003, não iniciar Prompt 16, não deploy. Progresso funcional inalterado: 15/26 (57,69%).
+[Inventário, fontes e evidências](SECURITY_AUDIT_15_4_9.md). D-011 retificada apenas na documentação.

@@ -215,7 +215,7 @@ cd frontend && npx playwright test
 - **Testes E2E:** 12 specs Playwright (14/12/2026)
 - **ESLint:** 0 erros
 - **TypeScript:** 0 erros
-- **npm audit (histórico 14/12/2026):** 0 vulnerabilidades após atualização. **Auditoria de 30/12/2026:** 3 ocorrências em dependências de desenvolvimento (2 altas, 1 moderada); 0 em produção. [Auditoria e riscos pendentes](docs/memory/PROJECT_MEMORY.md#prompt-1548--homologação-técnica-e-segurança-30122026-brt).
+- **npm audit (histórico 14/12/2026):** 0 vulnerabilidades após atualização. **Auditoria 15.4.8 de 30/12/2026:** 3 ocorrências em dependências de desenvolvimento (2 altas, 1 moderada); 0 em produção. [Auditoria e riscos pendentes](docs/memory/PROJECT_MEMORY.md#prompt-1548--homologação-técnica-e-segurança-30122026-brt). **Prompt 15.4.9:** npm audit e omit-dev retornaram zero; Maven/OSV 30 → 9 avisos únicos, todos remanescentes Spring. [Auditoria detalhada](docs/memory/SECURITY_AUDIT_15_4_9.md). Homologação definitiva segue bloqueada.
 - **Revisão:** APROVADA COM RESSALVAS
 
 ---

@@ -99,6 +99,11 @@
 - **Racional**: Transferência de executor para continuidade do desenvolvimento
 - **Consequências**: Todo o trabalho legítimo deve ser consolidado e publicado antes da transferência
 
+### D-016: Correção gradual de segurança (opção B, Prompt 15.4.9)
+- **Data**: 2026-12-30 (BRT)
+- **Decisão**: O proprietário aprovou expressamente a opção B — auditoria de aplicabilidade, correções graduais gratuitas e compatíveis, testes de regressão, revisão independente, documentação e publicação dentro do escopo autorizado.
+- **Restrições**: preservar Spring Boot 3.5.x, Framework 6.2.x e Security 6.5.x, arquitetura, contratos, regras de negócio, autenticação, armazenamento de tokens e decisões anteriores; sem deploy, Prompt 16, serviços pagos ou migração major. Homologação definitiva depende dos gates e do tratamento comprovado dos riscos altos/críticos aplicáveis ou indeterminados.
+
 ## Decisões não detalhadas (sem IDs específico)
 
 As seguintes decisões estão implícitas na documentação anterior, mas não tiveram IDs explícitos até o momento:
