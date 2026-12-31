@@ -262,10 +262,175 @@ Este projeto adota o **Prompt Mestre 2.3** como metodologia de desenvolvimento. 
 
 - Executor: **OpenCode → Dot** (determinação do proprietário).
 - Ponto exato de retomada: `docs/checkpoints/002-checkpoint-publicacao-oficial.md`.
-- Pendência principal na retomada: reexecutar o workflow E2E após a correção
-  `a914966` (run atual de 22/12/2026 é anterior ao fix).
+- Pendência principal no ponto histórico de retomada: reexecutar o workflow E2E após `a914966` (run de 22/12/2026 anterior ao fix). Resolvida na auditoria de 30/12/2026 descrita abaixo.
 
-**Resumo:** fonte canônica da memória do projeto — 15/26 = 57,69% (Prompt 16
+**Resumo histórico (antes do Prompt 15.4.8):** fonte canônica da memória do projeto — 15/26 = 57,69% (Prompt 16
 bloqueado; Prompt 15.3 em revisão; repositório PUBLIC com CI Backend/Frontend
 aprovados, E2E pendente de reexecução). Executor: Dot (D-015). Leia/escreva
 memória exclusivamente neste arquivo (e nos demais documentos de `docs/memory/`).
+
+## Prompt 15.4.8 — homologação técnica e segurança (30/12/2026, BRT)
+
+- Base auditada: `1b027c6a60ec7cbe13a507de45f00526641c2d0f`, `master`, 31 commits alcançáveis, repositório público `diegovieiradv/forjafluxo`. D-015 mantida; nenhuma implementação funcional. Progresso 15/26 (57,69%); Prompt 16 bloqueado.
+- **Gate 1 concluído**: workflow E2E disparado manualmente em `master` e aprovado sobre a base auditada. PostgreSQL 17.12, porta host 5433, Hikari/Flyway, endpoint de saúde UP, package backend, instalação frontend/Chromium, build frontend e 12/12 Playwright (31,7 s). Não houve intervenção no PostgreSQL nativo de Windows.
+- **Gate 2**: não houve falhas E2E nesta execução e nenhuma correção funcional foi necessária.
+
+| Workflow | Execução oficial | Resultado |
+|---|---|---|
+| CI Backend | [52865870542](https://github.com/diegovieiradv/forjafluxo/actions/runs/52865870542) | SUCCESS — 179/179, zero falhas/erros/skips |
+| CI Frontend | [52865870524](https://github.com/diegovieiradv/forjafluxo/actions/runs/52865870524) | SUCCESS — lint, 150/150 (8 arquivos), build, typecheck |
+| E2E Tests | [52875117197](https://github.com/diegovieiradv/forjafluxo/actions/runs/52875117197) | SUCCESS — workflow_dispatch, 12/12 |
+
+As três execuções correspondem ao mesmo SHA acima; 341 testes efetivos aprovados. Isso **não equivale à aprovação do Gate 3**.
+
+### Gate 3 — Auditoria de segurança: bloqueado para homologação definitiva
+
+- Maven `dependency:list` em checkout temporário isolado: BUILD SUCCESS, 105 artefatos resolvidos (incluídos escopos compile/runtime/test). Java 21.0.7, Maven 3.9.12. Stack efetivamente resolvida inclui Spring Boot 3.5.16, Framework 6.2.19, Security 6.5.11, Tomcat 10.1.55, Hibernate 6.6.53.Final, Flyway 11.7.2, Jackson 2.21.4, Nimbus JOSE JWT 9.37.4, PostgreSQL JDBC 42.7.11 e Log4j API 2.24.3.
+
+<details>
+<summary>Inventário Maven efetivamente resolvido (68 compile + 11 runtime + 26 test)</summary>
+
+**compile**
+
+```text
+org.springframework.boot:spring-boot-starter-web:3.5.16
+org.springframework.boot:spring-boot-starter:3.5.16
+org.springframework.boot:spring-boot:3.5.16
+org.springframework.boot:spring-boot-autoconfigure:3.5.16
+org.springframework.boot:spring-boot-starter-logging:3.5.16
+ch.qos.logback:logback-classic:1.5.34
+ch.qos.logback:logback-core:1.5.34
+org.apache.logging.log4j:log4j-to-slf4j:2.24.3
+org.apache.logging.log4j:log4j-api:2.24.3
+org.slf4j:jul-to-slf4j:2.0.18
+jakarta.annotation:jakarta.annotation-api:2.1.1
+org.yaml:snakeyaml:2.4
+org.springframework.boot:spring-boot-starter-json:3.5.16
+com.fasterxml.jackson.core:jackson-databind:2.21.4
+com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.21.4
+com.fasterxml.jackson.module:jackson-module-parameter-names:2.21.4
+org.springframework.boot:spring-boot-starter-tomcat:3.5.16
+org.apache.tomcat.embed:tomcat-embed-core:10.1.55
+org.apache.tomcat.embed:tomcat-embed-websocket:10.1.55
+org.springframework:spring-web:6.2.19
+org.springframework:spring-beans:6.2.19
+io.micrometer:micrometer-observation:1.15.12
+io.micrometer:micrometer-commons:1.15.12
+org.springframework:spring-webmvc:6.2.19
+org.springframework:spring-context:6.2.19
+org.springframework:spring-expression:6.2.19
+org.springframework.boot:spring-boot-starter-validation:3.5.16
+org.apache.tomcat.embed:tomcat-embed-el:10.1.55
+org.hibernate.validator:hibernate-validator:8.0.3.Final
+jakarta.validation:jakarta.validation-api:3.0.2
+org.jboss.logging:jboss-logging:3.6.3.Final
+com.fasterxml:classmate:1.7.3
+org.springframework.boot:spring-boot-starter-data-jpa:3.5.16
+org.springframework.boot:spring-boot-starter-jdbc:3.5.16
+com.zaxxer:HikariCP:6.3.3
+org.springframework:spring-jdbc:6.2.19
+org.hibernate.orm:hibernate-core:6.6.53.Final
+jakarta.persistence:jakarta.persistence-api:3.1.0
+jakarta.transaction:jakarta.transaction-api:2.0.1
+org.antlr:antlr4-runtime:4.13.2
+org.springframework.data:spring-data-jpa:3.5.13
+org.springframework.data:spring-data-commons:3.5.13
+org.springframework:spring-orm:6.2.19
+org.springframework:spring-tx:6.2.19
+org.slf4j:slf4j-api:2.0.18
+org.springframework:spring-aspects:6.2.19
+org.aspectj:aspectjweaver:1.9.25.1
+org.postgresql:postgresql:42.7.11
+org.flywaydb:flyway-core:11.7.2
+com.fasterxml.jackson.dataformat:jackson-dataformat-toml:2.21.4
+com.fasterxml.jackson.core:jackson-core:2.21.4
+com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.21.4
+com.fasterxml.jackson.core:jackson-annotations:2.21
+org.flywaydb:flyway-database-postgresql:11.7.2
+org.springframework.boot:spring-boot-starter-security:3.5.16
+org.springframework:spring-aop:6.2.19
+org.springframework.security:spring-security-config:6.5.11
+org.springframework.security:spring-security-web:6.5.11
+org.springframework.boot:spring-boot-starter-oauth2-resource-server:3.5.16
+org.springframework.security:spring-security-core:6.5.11
+org.springframework.security:spring-security-crypto:6.5.11
+org.springframework.security:spring-security-oauth2-resource-server:6.5.11
+org.springframework.security:spring-security-oauth2-core:6.5.11
+org.springframework.security:spring-security-oauth2-jose:6.5.11
+com.nimbusds:nimbus-jose-jwt:9.37.4
+com.github.stephenc.jcip:jcip-annotations:1.0-1
+org.springframework:spring-core:6.2.19
+org.springframework:spring-jcl:6.2.19
+```
+
+**runtime**
+
+```text
+org.hibernate.common:hibernate-commons-annotations:7.0.3.Final
+io.smallrye:jandex:3.2.0
+net.bytebuddy:byte-buddy:1.17.8
+org.glassfish.jaxb:jaxb-runtime:4.0.9
+org.glassfish.jaxb:jaxb-core:4.0.9
+org.eclipse.angus:angus-activation:2.0.3
+org.glassfish.jaxb:txw2:4.0.9
+com.sun.istack:istack-commons-runtime:4.1.2
+jakarta.inject:jakarta.inject-api:2.0.1
+jakarta.xml.bind:jakarta.xml.bind-api:4.0.5
+jakarta.activation:jakarta.activation-api:2.1.4
+```
+
+**test**
+
+```text
+org.springframework.boot:spring-boot-starter-test:3.5.16
+org.springframework.boot:spring-boot-test:3.5.16
+org.springframework.boot:spring-boot-test-autoconfigure:3.5.16
+com.jayway.jsonpath:json-path:2.9.0
+net.minidev:json-smart:2.5.2
+net.minidev:accessors-smart:2.5.2
+org.ow2.asm:asm:9.7.1
+org.assertj:assertj-core:3.27.7
+org.awaitility:awaitility:4.2.2
+org.hamcrest:hamcrest:3.0
+org.junit.jupiter:junit-jupiter:5.12.2
+org.junit.jupiter:junit-jupiter-api:5.12.2
+org.opentest4j:opentest4j:1.3.0
+org.junit.platform:junit-platform-commons:1.12.2
+org.apiguardian:apiguardian-api:1.1.2
+org.junit.jupiter:junit-jupiter-params:5.12.2
+org.junit.jupiter:junit-jupiter-engine:5.12.2
+org.junit.platform:junit-platform-engine:1.12.2
+org.mockito:mockito-core:5.17.0
+net.bytebuddy:byte-buddy-agent:1.17.8
+org.objenesis:objenesis:3.3
+org.mockito:mockito-junit-jupiter:5.17.0
+org.skyscreamer:jsonassert:1.5.3
+com.vaadin.external.google:android-json:0.0.20131108.vaadin1
+org.springframework:spring-test:6.2.19
+org.xmlunit:xmlunit-core:2.10.4
+```
+
+</details>
+
+- Consulta [OSV](https://api.osv.dev/v1/querybatch) para 105 coordenadas+versões: 105 resultados, **31 pares artefato/advisory, 30 avisos GHSA únicos** (10 críticos, 9 altos, 11 moderados), todos em artefatos de compilação. Contagem por versão afetada, **não** confirmação de explorabilidade no projeto. Avisos verificados também na GitHub Advisory Database. Nomes e severidades mantidos como publicados, com aplicabilidade preliminar baseada na revisão do código; nenhuma prova de exploração foi executada.
+
+| Artefato resolvido | Avisos e severidade | Aplicabilidade, tratamento/correção candidata |
+|---|---|---|
+| `com.fasterxml.jackson.core:jackson-core 2.21.4` | [CVE-2026-89425](https://github.com/advisories/GHSA-7hhh-6rmp-j9qf) (alta); [CVE-2026-89407](https://github.com/advisories/GHSA-p6pp-m3f8-5c89) (alta) | API recebe JSON de clientes; risco de DoS de parsing/coerção deve ser tratado. Não se comprovou o caminho DataInput específico; DTO de posição usa double. Candidata correção Jackson 2.21.7 ou superior compatível. |
+| `com.fasterxml.jackson.core:jackson-databind 2.21.4` | [CVE-2026-59889](https://github.com/advisories/GHSA-5gvw-p9qm-jgwh) (moderada); [CVE-2026-54515](https://github.com/advisories/GHSA-5jmj-h7xm-6q6v) (moderada); [CVE-2026-91777](https://github.com/advisories/GHSA-cxp5-3px4-pw24) (alta); [CVE-2026-83557](https://github.com/advisories/GHSA-gx83-3vf8-gh7j) (moderada); [GHSA-mhm7-754m-9p8w](https://github.com/advisories/GHSA-mhm7-754m-9p8w) (moderada); [CVE-2026-68497](https://github.com/advisories/GHSA-q4xh-88c3-wmh7) (alta); [CVE-2026-77310](https://github.com/advisories/GHSA-vvgp-rfg2-7rr6) (moderada); [CVE-2026-19032](https://github.com/advisories/GHSA-wjgm-6hv5-3cvf) (moderada); [CVE-2026-91776](https://github.com/advisories/GHSA-wv8q-qhhj-9h54) (alta) | Sem uso anotado/configurado de views, identidade JSON, tipos polimórficos, InetAddress, Path ou tipos XML vulneráveis identificado. Mapas de configuração recebem JSON; risco residual e regressão necessários. Candidata correção Jackson 2.21.7 ou superior compatível. |
+| `org.apache.logging.log4j:log4j-api 2.24.3` | [CVE-2026-49844](https://github.com/advisories/GHSA-qv9r-c865-cp47) (moderada) | Backend usa bridge Log4j→SLF4J/Logback; sem MapMessage/JsonTemplateLayout identificados. Candidata correção família 2.25.5 ou superior compatível. |
+| `org.apache.tomcat.embed:tomcat-embed-core 10.1.55` | [CVE-2026-55956](https://github.com/advisories/GHSA-5v3h-fjv2-54fg) (moderada); [CVE-2026-65905](https://github.com/advisories/GHSA-9xv2-5v5q-p794) (crítica); [CVE-2026-65637](https://github.com/advisories/GHSA-f525-44xv-f2qj) (crítica); [CVE-2026-65182](https://github.com/advisories/GHSA-gcx9-497g-6cp6) (crítica); [CVE-2026-68525](https://github.com/advisories/GHSA-h3x4-894j-xpx5) (crítica); [CVE-2026-53404](https://github.com/advisories/GHSA-h792-v28v-ppgr) (alta); [CVE-2026-118028](https://github.com/advisories/GHSA-hjgg-fgrg-v37h) (crítica); [CVE-2026-55276](https://github.com/advisories/GHSA-mqg3-r7h5-24x4) (crítica) | Tomcat embutido, API JWT, sem autenticação container FORM/DIGEST, RewriteValve, restrições web.xml ou HTTP/2/TLS/SNI configurados identificados. Atualização candidata da família Tomcat 10.1.x ≥ 10.1.62, confirmar compatibilidade/advisories. |
+| `org.postgresql:postgresql 42.7.11` | [CVE-2026-54291](https://github.com/advisories/GHSA-j92g-9f8w-j867) (alta) | JDBC local de testes sem configuração channelBinding=require, portanto condição específica não observada. Candidato 42.7.12 ou superior compatível. |
+| `org.springframework.boot:spring-boot-autoconfigure 3.5.16` | [CVE-2026-59414](https://github.com/advisories/GHSA-qrf8-rpgm-gx6r) (crítica) | Sem EndpointRequest/PathRequest identificados: SecurityConfig usa matchers explícitos e `anyRequest().authenticated()`. Aviso não oferece correção comunitária na série 3.5; avaliar migração autorizada. |
+| `org.springframework.security:spring-security-core 6.5.11` | [CVE-2026-59276](https://github.com/advisories/GHSA-vj7f-9q44-g5xv) (moderada) | Mesmo CVE do artefato web (não duplicar na contagem); aplicabilidade exata não demonstrada. Sem fix comunitário na linha 6.5 no aviso. |
+| `org.springframework.security:spring-security-web 6.5.11` | [CVE-2026-59273](https://github.com/advisories/GHSA-jvvm-h938-83p5) (moderada); [CVE-2026-59276](https://github.com/advisories/GHSA-vj7f-9q44-g5xv) (moderada) | Sem ELRequestMatcher identificado. Comparação temporal: aplicabilidade exata não demonstrada; avaliar com o fornecedor e regressão de segurança. |
+| `org.springframework:spring-beans 6.2.19` | [CVE-2026-59282](https://github.com/advisories/GHSA-96vf-qc2m-7q49) (alta) | Sem `@ModelAttribute`/data binding de caminhos de propriedades identificado; DTOs `@RequestBody`; não se afirma ausência absoluta de exploração. |
+| `org.springframework:spring-web 6.2.19` | [CVE-2026-47889](https://github.com/advisories/GHSA-53cv-4frm-9p27) (alta); [CVE-2026-59281](https://github.com/advisories/GHSA-549f-4rpc-3rw9) (moderada) | Sem Jetty/WebFlux ou renderização HTML de `EscapedErrors` identificados; API REST com respostas JSON. Revisar exposição e atualização comunitária da família Spring. |
+| `org.springframework:spring-webmvc 6.2.19` | [CVE-2026-59313](https://github.com/advisories/GHSA-cqhh-73qg-8434) (crítica); [CVE-2026-47890](https://github.com/advisories/GHSA-j9f9-w8pj-32f8) (crítica); [CVE-2026-47884](https://github.com/advisories/GHSA-pc63-qcmh-9cmg) (crítica) | Sem SSE, fragmentos de view ou XsltView identificados; REST. Fix comunitário nos avisos: Spring Framework 7.0.9 ou posterior compatível. |
+
+- Frontend: `npm audit --package-lock-only --json` exit 1 — **3 ocorrências** (2 altas, 1 moderada) e `--omit=dev` exit 0 — **0 vulnerabilidades de produção**. `jsdom@26.1.0` (dev, alto por dependência de `parse5@7.3.0`, [CVE-2026-133245](https://github.com/advisories/GHSA-wp8c-jm64-5g84), correção parse5 ≥8.1.1; npm sugere jsdom 31.3.0, mudança major que exige validação), e `minimatch@11.0.13` (dev transitivo em typescript-eslint, [CVE-2026-162207](https://github.com/advisories/GHSA-p9q2-3w37-w9wr), moderada; correção ≥11.0.25). São 2 advisories e 3 ocorrências por pacote; não confundir com produção nem ocultar risco de ferramenta de testes/lint. O resultado histórico de zero ocorrências não representa a auditoria atual.
+- Credenciais: `gitleaks 8.30.1 git --redact=100 --log-opts=--all` exit 0 — 30 commits examinados pelo scanner, sem achados; grep de padrões de segredo nas 31 revisões alcançáveis, sem achados. Apenas `.env.example` e `frontend/.env.example` entre os arquivos de ambiente; defaults documentados de desenvolvimento não são credenciais de produção e não devem ser usados em produção. Nenhum valor de segredo foi registrado. Escopo não constitui garantia absoluta de ausência de segredos.
+- **Risco residual**: as linhas Spring 3.5/6.2/6.5 têm avisos sem correção comunitária na mesma série; atualização de família (Boot 4/Framework 7/Security 7 compatíveis) pode exigir migração arquitetural/funcional e aprovação específica. Correções pontuais de Tomcat, Jackson, PG JDBC, Log4j e frontend devem ser propostas, testadas e auditadas antes de publicar. Não contratar suporte pago, atualizar indiscriminadamente ou alterar autenticação, sessão/token, interfaces nem D-011. Estado de vulnerabilidade não considerado resolvido.
+- **Gate 4**: os resultados atuais dos três workflows e contagens estão comprovados; revisão independente do eventual ajuste de segurança permanece pendente. Nenhum patch de código produzido nesta rodada.
+- **Gates 5–7**: registrar evidências da rodada nos documentos canônicos (memória preservada); checkpoint 001 intacto; checkpoint 002 distingue o registro histórico de transferência e o estado auditado. Checkpoint 003 somente após aprovação da homologação e dos gates, não criado. Nenhuma alteração funcional, deploy, force push ou Prompt 16.
+- **Classificação técnica: HOMOLOGAÇÃO BLOQUEADA** pela pendência de segurança. Próxima ação: proprietário e Jarvis definem uma estratégia de correção/mitigação para advisories, autorizam escopo e revalidam os três workflows sobre a revisão final. Não avançar automaticamente.

@@ -96,4 +96,12 @@ Status atual (2026-12-14):
 - [x] VERSIONAR screenshots E2E
 - [x] CONFIGURAR workflow_dispatch para E2E
 - [x] CONFIGURAR `git remote` e sincronizar `master` com `origin/master` (24/12/2026)
-- [ ] REEXECUTAR E2E após a correção de CI (run atual é anterior ao fix `a914966`)
+- [x] REEXECUTAR E2E após a correção de CI (run oficial 52875117197, 30/12/2026)
+
+## Marco — Prompt 15.4.8: validação dos workflows e auditoria (30/12/2026)
+
+- Base auditada: `master`, SHA `1b027c6a60ec7cbe13a507de45f00526641c2d0f`, 31 commits, repositório público. D-015 mantida.
+- GitHub Actions sobre a mesma base: [Backend 52865870542](https://github.com/diegovieiradv/forjafluxo/actions/runs/52865870542) SUCCESS (179/179), [Frontend 52865870524](https://github.com/diegovieiradv/forjafluxo/actions/runs/52865870524) SUCCESS (150/150; lint, build, typecheck) e [E2E 52875117197](https://github.com/diegovieiradv/forjafluxo/actions/runs/52875117197) SUCCESS (12/12, disparo manual, PostgreSQL 5433 e health UP).
+- Gate 1 efetivamente concluído; Gate 2 sem falhas, correções desnecessárias. 341 testes comprovados. Não foi alterado código funcional.
+- Gate 3 bloqueia a homologação definitiva: 30 avisos Maven únicos (10 críticos, 9 altos, 11 moderados; 105 dependências resolvidas, 31 pares artefato/aviso), sem confirmação de explorabilidade; frontend 3 ocorrências de desenvolvimento, zero de produção. Gitleaks sem achados. Ver avaliação e referências na [memória canônica](PROJECT_MEMORY.md#prompt-1548--homologação-técnica-e-segurança-30122026-brt).
+- Revisão das futuras correções de segurança e validação final pendentes; checkpoint 003 não criado. **HOMOLOGAÇÃO BLOQUEADA.** Próxima decisão: estratégia autorizada de segurança e nova validação dos três workflows. Progresso funcional inalterado (15/26; 57,69%). Prompt 16 continua bloqueado.

@@ -2,7 +2,7 @@
 
 **Forja Fluxo** é uma plataforma de automação visual de workflows — concebida para permitir que usuários desenhem, configurem e executem fluxos de trabalho de forma visual (arrastar-e-soltar), conectando passos de automação em um canvas.
 
-> **Estágio atual: 15 de 26 etapas concluídas (57,69%).** Prompt 15 homologado com ressalvas. Prompt 16 bloqueado como próximo marco.
+> **Estágio atual: 15 de 26 etapas concluídas (57,69%).** Prompt 15 homologado com ressalvas. Os três workflows de CI foram aprovados na auditoria de 30/12/2026; a homologação definitiva segue bloqueada pelas pendências de segurança. Prompt 16 permanece bloqueado. [Evidências e estado atual](docs/memory/CURRENT_STATUS.md).
 
 ---
 
@@ -215,7 +215,7 @@ cd frontend && npx playwright test
 - **Testes E2E:** 12 specs Playwright (14/12/2026)
 - **ESLint:** 0 erros
 - **TypeScript:** 0 erros
-- **npm audit:** 0 vulnerabilidades (após atualização)
+- **npm audit (histórico 14/12/2026):** 0 vulnerabilidades após atualização. **Auditoria de 30/12/2026:** 3 ocorrências em dependências de desenvolvimento (2 altas, 1 moderada); 0 em produção. [Auditoria e riscos pendentes](docs/memory/PROJECT_MEMORY.md#prompt-1548--homologação-técnica-e-segurança-30122026-brt).
 - **Revisão:** APROVADA COM RESSALVAS
 
 ---

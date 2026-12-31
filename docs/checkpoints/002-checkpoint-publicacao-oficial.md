@@ -123,3 +123,9 @@ comportamento:
 - ✅ Nenhum segredo encontrado no código-fonte ou workflows
 - ✅ Senhas `flowforge_dev` são defaults de desenvolvimento do PostgreSQL
 - ✅ Configurações do serviço `postgres` agora com sintaxe válida do GitHub Actions
+
+## 13. Atualização de continuidade — 30/12/2026 (Prompt 15.4.8)
+
+As seções 1–12 registram o estado histórico de transferência em 28/12/2026. Não devem ser interpretadas como HEAD, contagem, working tree ou pendências atuais. O arquivo foi publicado no commit `1b027c6a60ec7cbe13a507de45f00526641c2d0f`, após o commit `97204bc8c3989dc267bf848118a402c09a302ed0` de limpeza de imports. Na base desta auditoria: 31 commits, repositório público, branch master.
+
+Os três workflows foram efetivamente aprovados sobre `1b027c6a60ec7cbe13a507de45f00526641c2d0f`: [Backend 52865870542](https://github.com/diegovieiradv/forjafluxo/actions/runs/52865870542) (179 testes), [Frontend 52865870524](https://github.com/diegovieiradv/forjafluxo/actions/runs/52865870524) (150 testes) e [E2E 52875117197](https://github.com/diegovieiradv/forjafluxo/actions/runs/52875117197) (12 testes, `workflow_dispatch`). A pendência histórica de reexecução E2E da seção 6 foi resolvida com sucesso. A nova auditoria de segurança identificou pendências de dependências e a homologação definitiva permanece bloqueada; evidências e riscos no [registro canônico da memória](../memory/PROJECT_MEMORY.md#prompt-1548--homologação-técnica-e-segurança-30122026-brt). Nenhum Prompt 16, deploy ou checkpoint 003 realizado. Progresso funcional permanece 15/26 (57,69%).
