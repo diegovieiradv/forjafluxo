@@ -104,6 +104,12 @@
 - **Decisão**: O proprietário aprovou expressamente a opção B — auditoria de aplicabilidade, correções graduais gratuitas e compatíveis, testes de regressão, revisão independente, documentação e publicação dentro do escopo autorizado.
 - **Restrições**: preservar Spring Boot 3.5.x, Framework 6.2.x e Security 6.5.x, arquitetura, contratos, regras de negócio, autenticação, armazenamento de tokens e decisões anteriores; sem deploy, Prompt 16, serviços pagos ou migração major. Homologação definitiva depende dos gates e do tratamento comprovado dos riscos altos/críticos aplicáveis ou indeterminados.
 
+### D-017: Estudo de migração controlada para Spring Boot 4 (opção B, Prompt 15.4.10)
+- **Data**: 2026-12-30 (BRT)
+- **Decisão**: O proprietário aprovou expressamente a opção B para planejar migração gradual e controlada para linha Spring Boot 4 com suporte comunitário ativo, exclusivamente como estudo e documentação.
+- **Limite**: Não autoriza implementação, alteração de dependências, código, testes, infraestrutura, criação de branch, banco, deploy, aceitação de riscos residuais ou Prompt 16. A futura versão, estratégia e implementação dependem de aprovação específica.
+- **Preservação**: D-016 continua válida como decisão histórica; Prompt Mestre 2.3, SMPCC, D-011, D-015, requisitos, contratos e decisões existentes permanecem preservados. Homologação definitiva bloqueada; progresso funcional inalterado (15/26 — 57,69%).
+
 ## Decisões não detalhadas (sem IDs específico)
 
 As seguintes decisões estão implícitas na documentação anterior, mas não tiveram IDs explícitos até o momento:
