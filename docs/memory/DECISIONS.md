@@ -121,3 +121,9 @@ As seguintes decisões estão implícitas na documentação anterior, mas não t
 - Ordenação fixa do backend (updatedAt DESC, id ASC)
 - Sem WebSocket/Realtime atualmente
 - Sem histórico de execuções no backend
+
+### D-018: Preparação isolada da migração Spring (opção A, Prompt 15.4.11)
+- **Data**: 2027-01-01 (BRT)
+- **Decisão**: O proprietário aprovou opção A exclusivamente para a Etapa 1 preparatória, mantendo a estratégia incremental B e D-016/D-017.
+- **Escopo**: branch migration/spring-boot-4 a partir de afc63e5fb8f42e6365de439374a1645d6af50833; confirmação das versões, ambiente e baseline, documentação e publicação exclusivamente na branch isolada.
+- **Limite**: Spring Boot 4.1.4 candidato inicial, versão definitiva ainda não autorizada; Jackson 3 em avaliação. Sem atualização de dependências, implementação, Etapa 2, merge, deploy, CP003 ou Prompt 16. Homologação definitiva bloqueada.
