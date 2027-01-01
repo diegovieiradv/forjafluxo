@@ -135,3 +135,10 @@ As seguintes decisões estão implícitas na documentação anterior, mas não t
 - **Preservação**: estratégia B e D-011, D-015 a D-018; master protegida afc63e5fb8f42e6365de439374a1645d6af50833, Spring Boot 4.1.4 candidato ainda não autorizado, Jackson 3 em avaliação.
 - **Limite**: apenas backend/pom.xml e documentação; testes, auditoria e commits/push fast-forward exclusivamente branch isolada. Sem Spring, Jackson, outras dependências, código, migrations, CP003, merge, deploy, homologação definitiva, próxima etapa ou Prompt 16.
 - **Complemento aprovado**: opção A do proprietário autorizou exclusivamente checker-qual 3.55.1 runtime, transitivo natural obrigatório do POM oficial pgJDBC 42.7.15; não declarar manualmente nem excluir; nenhuma outra dependência autorizada.
+
+
+### D-020: Migração inicial controlada das dependências Spring (opção A, Prompt 15.4.13)
+- **Data**: 2027-01-01 (BRT)
+- **Decisão**: Opção A aprovada exclusivamente para Etapa 2.2, estratégia B preservada; alvo Spring Boot 4.1.4 condicionado à revalidação, atualização coordenada do BOM e starters; Java 21, pgJDBC 42.7.15 e checker-qual transitivo autorizado preservados.
+- **Limites**: Jackson 3 nativo preferencial, pisos corrigidos, sem ponte deliberada ou migração de código/imports/configuração, sem mudanças funcionais, contratos, testes, master, merge/deploy, CP003, próxima etapa ou Prompt 16. Homologação bloqueada. Registro de autorização, não afirma execução ou validação.
+- **Publicação**: gate15 cenário A somente se compile/testes aplicáveis/segurança aprovados; B POM candidato local preservado, apenas diagnóstico documental publicável; C bloqueio de segurança/escopo interrompe alteração técnica e requer decisão.
