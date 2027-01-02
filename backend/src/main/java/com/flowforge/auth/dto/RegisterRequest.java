@@ -7,7 +7,8 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Payload de registro. Política de senha: 8–128 chars, >= 1 minúscula,
- * >= 1 maiúscula e >= 1 dígito (regex simples, validada pelo Bean Validation).
+ * >= 1 maiúscula e >= 1 dígito (regex simples, validada pelo Bean Validation),
+ * subordinada ao limite de 72 bytes UTF-8 do BCrypt.
  */
 public record RegisterRequest(
         @NotBlank(message = "must not be blank")
@@ -22,5 +23,6 @@ public record RegisterRequest(
         @Size(min = 8, max = 128, message = "must be between 8 and 128 characters")
         @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).*$",
                 message = "must include at least one lowercase letter, one uppercase letter and one digit")
+        @Utf8PasswordLimit
         String password) {
 }
