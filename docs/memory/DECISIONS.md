@@ -142,3 +142,14 @@ As seguintes decisões estão implícitas na documentação anterior, mas não t
 - **Decisão**: Opção A aprovada exclusivamente para Etapa 2.2, estratégia B preservada; alvo Spring Boot 4.1.4 condicionado à revalidação, atualização coordenada do BOM e starters; Java 21, pgJDBC 42.7.15 e checker-qual transitivo autorizado preservados.
 - **Limites**: Jackson 3 nativo preferencial, pisos corrigidos, sem ponte deliberada ou migração de código/imports/configuração, sem mudanças funcionais, contratos, testes, master, merge/deploy, CP003, próxima etapa ou Prompt 16. Homologação bloqueada. Registro de autorização, não afirma execução ou validação.
 - **Publicação**: gate15 cenário A somente se compile/testes aplicáveis/segurança aprovados; B POM candidato local preservado, apenas diagnóstico documental publicável; C bloqueio de segurança/escopo interrompe alteração técnica e requer decisão.
+
+
+### D-021: Adaptação mínima ao Jackson 3 (opção A, Prompt 15.4.14)
+- **Data**: 2027-01-01 (BRT)
+- **Decisão**: opção A aprovada para Etapa 2.3, adaptar somente Jackson3 nativo e imports/APIs de testes diretamente relacionados (incluindo AutoConfigureMockMvc), preservando estratégia incremental B e POM candidato byte a byte.
+- **Limites**: preservar D-011 e D-015 a D-020, master, contratos, regras de segurança, arquitetura, testes e checkpoints. Sem mudança de dependências, ponte Jackson2, configurações, frontend, migrations, CP003, merge, deploy, próxima etapa ou Prompt16. Execução e diagnóstico exclusivamente locais, sem commit/push ou workflow remoto até autorização adicional. Registro de autorização, não de validação.
+
+### D-022: Consolidação e publicação controlada da Etapa 2.3 (opção A, Prompt 15.4.15)
+- Opção A aprovada: exatamente dois commits separados, técnico e documental, exclusivos da branch migration/spring-boot-4, condicionados aos gates.
+- Estratégia incremental B; CI Backend, Frontend e E2E no SHA técnico e Backend/Frontend no documental; master intacta. Preservadas D-011 e D-015 a D-021.
+- Autorização não equivale a implementação ou validação. Sem merge, deploy, CP003, Prompt16, avanço automático ou homologação. Nenhuma nova alteração técnica autorizada.
