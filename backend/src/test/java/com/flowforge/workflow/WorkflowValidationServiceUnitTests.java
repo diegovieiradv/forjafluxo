@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.flowforge.workflow.dto.ConnectionDTO;
 import com.flowforge.workflow.dto.NodeDTO;
 import com.flowforge.workflow.dto.ValidationIssue;
