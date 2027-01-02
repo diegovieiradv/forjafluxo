@@ -40,7 +40,7 @@ relevante é o header de CORS restrito, nunca `*`).
 
 ### Política de senha
 
-- **8–128 caracteres**, exigindo **minúscula + maiúscula + dígito**.
+- **Cadastro (D-024): 8–128 caracteres**, exigindo **minúscula + maiúscula + dígito**, subordinados ao limite efetivo de **72 bytes UTF-8** do BCrypt. Senha acima desse limite retorna HTTP 400 com o envelope de validação existente, sem truncamento ou transformação; a senha nunca é exposta. O contrato de login permanece inalterado.
 - Armazenamento com **BCrypt**; o hash (`password_hash`) **nunca** aparece
   em resposta ou log.
 - Email normalizado em **lowercase**; busca por email **case-insensitive**.
